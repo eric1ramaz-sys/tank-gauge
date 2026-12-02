@@ -1,6 +1,6 @@
 /**
  * Hallforest Gas — Core Engine (Pure Logic)
- * Built for piped LPG gas meters, monthly forecasts, and Scotland park-home saving tips.
+ * Built for bulk LPG tank round % dials, monthly forecasts, and Scotland park-home saving tips.
  * Works identically in browsers (window.GasEngine) and Node.js tests (module.exports).
  */
 (function (root, factory) {
@@ -13,12 +13,13 @@
   'use strict';
 
   const CONSTANTS = Object.freeze({
-    LITRES_PER_M3_VAPOUR: 3.64,
     KWH_PER_LITRE_LPG: 7.08,
-    M3_PER_FT3: 0.0283168,
     UK_VAT_RATE: 0.05,
+    DEFAULT_TANK_CAPACITY_LITRES: 2000,
+    STANDARD_TANKS: Object.freeze([1200, 1410, 2000, 2200, 2400, 4000]),
     DEFAULT_PPL_INC_VAT: 62.0,
     DEFAULT_STANDING_PENCE_PER_DAY: 23.0,
+    DEFAULT_REORDER_PCT: 25,
     DEFAULT_ANNUAL_BASELINE_GBP: 1450,
     // Typical Scottish heating demand curve (Jan=0 .. Dec=11, sums to 1.00)
     SCOTLAND_MONTHLY_WEIGHTS: Object.freeze([
@@ -71,69 +72,67 @@
     return `${CONSTANTS.MONTH_NAMES[monthIdx]} ${year}`;
   }
 
-  function convertMeterUnits(unitsUsed, meterUnit) {
-    const u = Math.max(0, Number(unitsUsed) || 0);
-    let m3 = u;
-    let litres = u * CONSTANTS.LITRES_PER_M3_VAPOUR;
-
-    if (meterUnit === 'ft3') {
-      m3 = u * CONSTANTS.M3_PER_FT3;
-      litres = m3 * CONSTANTS.LITRES_PER_M3_VAPOUR;
-    } else if (meterUnit === 'litres') {
-      litres = u;
-      m3 = u / CONSTANTS.LITRES_PER_M3_VAPOUR;
-    }
-
-    const kwh = litres * CONSTANTS.KWH_PER_LITRE_LPG;
-    return {
-      m3: round2(m3),
-      litres: round1(litres),
-      kwh: round1(kwh)
-    };
+  function percentToDialAngle(pct) {
+    const p = clamp(Number(pct) || 0, 0, 100);
+    return round1(-135 + (p / 100) * 270);
   }
 
-  function calculateGasBill(params) {
+  function calculateTankBill(params) {
     const p = params || {};
-    const prev = p.prev;
-    const pres = p.pres;
-    const meterUnit = p.meterUnit || 'm3';
-    const priceMode = p.priceMode === 'per_m3' ? 'per_m3' : 'per_litre';
+    const prevPct = p.prevPct;
+    const presPct = p.presPct;
+    const tankCapacityLitres = Math.max(
+      100,
+      Number(p.tankCapacityLitres) || CONSTANTS.DEFAULT_TANK_CAPACITY_LITRES
+    );
     const unitPricePence = p.unitPricePence !== undefined && Number.isFinite(Number(p.unitPricePence))
       ? Math.max(0, Number(p.unitPricePence))
       : CONSTANTS.DEFAULT_PPL_INC_VAT;
     const standingPencePerDay = p.standingPencePerDay !== undefined && Number.isFinite(Number(p.standingPencePerDay))
       ? Math.max(0, Number(p.standingPencePerDay))
       : CONSTANTS.DEFAULT_STANDING_PENCE_PER_DAY;
+    const reorderPct = p.reorderPct !== undefined && Number.isFinite(Number(p.reorderPct))
+      ? clamp(Number(p.reorderPct), 5, 50)
+      : CONSTANTS.DEFAULT_REORDER_PCT;
     const monthDays = clamp(parseInt(p.daysInMonth, 10) || 30, 28, 31);
     const effectiveDays = Math.max(1, parseInt(p.readingDays, 10) || monthDays);
     const monthIndex = Number.isInteger(p.monthIndex) && p.monthIndex >= 0 && p.monthIndex <= 11
       ? p.monthIndex
       : 11;
 
-    const hasBoth = prev !== null && prev !== '' && pres !== null && pres !== '' &&
-      Number.isFinite(Number(prev)) && Number.isFinite(Number(pres));
-    const prevNum = hasBoth ? Number(prev) : null;
-    const presNum = hasBoth ? Number(pres) : null;
-    const isLower = hasBoth && presNum < prevNum;
-    const isValid = hasBoth && prevNum >= 0 && presNum >= prevNum;
+    const hasPrev = prevPct !== null && prevPct !== '' && Number.isFinite(Number(prevPct));
+    const hasPres = presPct !== null && presPct !== '' && Number.isFinite(Number(presPct));
+    const prevNum = hasPrev ? Number(prevPct) : null;
+    const presNum = hasPres ? Number(presPct) : null;
+
+    const hasBoth = hasPrev && hasPres;
+    const outOfRange = (hasPrev && (prevNum < 0 || prevNum > 100)) ||
+      (hasPres && (presNum < 0 || presNum > 100));
+    const isRefill = hasBoth && !outOfRange && presNum > prevNum;
+    const isValid = hasBoth && !outOfRange && !isRefill;
+    const isLowTank = hasPres && presNum >= 0 && presNum <= reorderPct;
 
     if (!isValid) {
       return {
         isValid: false,
-        isLower,
+        outOfRange,
+        isRefill,
+        isLowTank,
         effectiveDays,
         monthDays,
-        meterUnitsUsed: 0,
-        m3: 0,
-        litres: 0,
-        kwh: 0,
+        tankCapacityLitres,
+        reorderPct,
+        pctUsed: 0,
+        litresUsed: 0,
+        kwhUsed: 0,
+        litresRemaining: hasPres && !outOfRange ? Math.round((presNum / 100) * tankCapacityLitres) : null,
         gasCostIncVat: 0,
         standingCostIncVat: 0,
         totalIncVat: 0,
         includedVat: 0,
         dailyCost: 0,
         dailyLitres: 0,
-        dailyKwh: 0,
+        daysUntilReorder: null,
         isPartialPeriod: effectiveDays !== monthDays,
         projectedMonthTotal: 0,
         projectedMonthLitres: 0,
@@ -142,21 +141,27 @@
       };
     }
 
-    const meterUnitsUsed = round2(presNum - prevNum);
-    const converted = convertMeterUnits(meterUnitsUsed, meterUnit);
+    const pctUsed = round1(prevNum - presNum);
+    const litresUsed = round1((pctUsed / 100) * tankCapacityLitres);
+    const kwhUsed = round1(litresUsed * CONSTANTS.KWH_PER_LITRE_LPG);
+    const litresRemaining = Math.round((presNum / 100) * tankCapacityLitres);
 
-    const gasCostIncVat = priceMode === 'per_m3'
-      ? round2(converted.m3 * (unitPricePence / 100))
-      : round2(converted.litres * (unitPricePence / 100));
-
+    const gasCostIncVat = round2(litresUsed * (unitPricePence / 100));
     const standingCostIncVat = round2(effectiveDays * (standingPencePerDay / 100));
     const totalIncVat = round2(gasCostIncVat + standingCostIncVat);
     const includedVat = round2(totalIncVat - totalIncVat / (1 + CONSTANTS.UK_VAT_RATE));
 
     const dailyCost = round2(totalIncVat / effectiveDays);
     const dailyGasCost = gasCostIncVat / effectiveDays;
-    const dailyLitres = round1(converted.litres / effectiveDays);
-    const dailyKwh = round1(converted.kwh / effectiveDays);
+    const dailyLitres = round1(litresUsed / effectiveDays);
+    const dailyPct = pctUsed / effectiveDays;
+
+    let daysUntilReorder = null;
+    if (presNum <= reorderPct) {
+      daysUntilReorder = 0;
+    } else if (dailyPct > 0) {
+      daysUntilReorder = Math.max(0, Math.round((presNum - reorderPct) / dailyPct));
+    }
 
     const isPartialPeriod = effectiveDays !== monthDays;
     const projectedMonthGasCost = round2(dailyGasCost * monthDays);
@@ -164,7 +169,7 @@
     const projectedMonthTotal = isPartialPeriod
       ? round2(projectedMonthGasCost + projectedMonthStanding)
       : totalIncVat;
-    const projectedMonthLitres = round1((converted.litres / effectiveDays) * monthDays);
+    const projectedMonthLitres = round1((litresUsed / effectiveDays) * monthDays);
 
     const weight = CONSTANTS.SCOTLAND_MONTHLY_WEIGHTS[monthIndex] || (1 / 12);
     const annualStanding = round2(365 * (standingPencePerDay / 100));
@@ -199,20 +204,24 @@
 
     return {
       isValid: true,
-      isLower: false,
+      outOfRange: false,
+      isRefill: false,
+      isLowTank,
       effectiveDays,
       monthDays,
-      meterUnitsUsed,
-      m3: converted.m3,
-      litres: converted.litres,
-      kwh: converted.kwh,
+      tankCapacityLitres,
+      reorderPct,
+      pctUsed,
+      litresUsed,
+      kwhUsed,
+      litresRemaining,
       gasCostIncVat,
       standingCostIncVat,
       totalIncVat,
       includedVat,
       dailyCost,
       dailyLitres,
-      dailyKwh,
+      daysUntilReorder,
       isPartialPeriod,
       projectedMonthTotal,
       projectedMonthLitres,
@@ -313,8 +322,8 @@
     getDaysInMonth,
     getPreviousMonthKey,
     formatMonthName,
-    convertMeterUnits,
-    calculateGasBill,
+    percentToDialAngle,
+    calculateTankBill,
     getParkHomeTips
   };
 });

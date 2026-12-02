@@ -1,7 +1,7 @@
 {
   "name": "Hallforest Gas \u2014 Simple LPG Bill Checker",
   "short_name": "Hallforest Gas",
-  "description": "Simple piped LPG gas meter checker, monthly cost forecast, and heating tips for Hallforest Park.",
+  "description": "Simple bulk LPG tank dial checker, monthly cost forecast, and heating tips for Hallforest Park.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

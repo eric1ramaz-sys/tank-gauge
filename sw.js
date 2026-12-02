@@ -1,8 +1,8 @@
-const CACHE_NAME = 'tank-gauge-v7';
+const CACHE_NAME = 'tank-gauge-v8';
 const ASSETS = [
   './',
   './index.html',
-  './engine.js?v=7',
+  './engine.js?v=8',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

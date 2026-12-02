@@ -5,99 +5,103 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const GasEngine = require('../engine.js');
 
-test('1. convertMeterUnits converts m3, ft3, and litres accurately', () => {
-  const m3Res = GasEngine.convertMeterUnits(10, 'm3');
-  assert.equal(m3Res.m3, 10);
-  assert.equal(m3Res.litres, 36.4);
-  assert.equal(m3Res.kwh, 257.7);
-
-  const ft3Res = GasEngine.convertMeterUnits(100, 'ft3');
-  assert.equal(ft3Res.m3, 2.83);
-  assert.equal(ft3Res.litres, 10.3);
-
-  const litRes = GasEngine.convertMeterUnits(36.4, 'litres');
-  assert.equal(litRes.litres, 36.4);
-  assert.equal(litRes.m3, 10);
+test('1. percentToDialAngle maps 0%, 50%, 100% cleanly', () => {
+  assert.equal(GasEngine.percentToDialAngle(0), -135);
+  assert.equal(GasEngine.percentToDialAngle(50), 0);
+  assert.equal(GasEngine.percentToDialAngle(100), 135);
+  assert.equal(GasEngine.percentToDialAngle(25), -67.5);
+  assert.equal(GasEngine.percentToDialAngle(120), 135);
 });
 
-test('2. calculateGasBill handles full-month December piped m3 reading with 5% UK VAT included', () => {
-  const res = GasEngine.calculateGasBill({
-    prev: 1400,
-    pres: 1460,
+test('2. calculateTankBill computes full-month December cost for 75% -> 60% on 2,000 L tank', () => {
+  const res = GasEngine.calculateTankBill({
+    prevPct: 75,
+    presPct: 60,
+    tankCapacityLitres: 2000,
     daysInMonth: 31,
     readingDays: 31,
-    meterUnit: 'm3',
-    priceMode: 'per_litre',
     unitPricePence: 62.0,
     standingPencePerDay: 23.0,
-    monthIndex: 11
+    monthIndex: 11,
+    reorderPct: 25
   });
 
   assert.equal(res.isValid, true);
-  assert.equal(res.isLower, false);
-  assert.equal(res.isPartialPeriod, false);
-  assert.equal(res.meterUnitsUsed, 60);
-  assert.equal(res.m3, 60);
-  assert.equal(res.litres, 218.4);
-  assert.equal(res.gasCostIncVat, 135.41);
+  assert.equal(res.isRefill, false);
+  assert.equal(res.isLowTank, false);
+  assert.equal(res.pctUsed, 15);
+  assert.equal(res.litresUsed, 300);
+  assert.equal(res.litresRemaining, 1200);
+  assert.equal(res.gasCostIncVat, 186);
   assert.equal(res.standingCostIncVat, 7.13);
-  assert.equal(res.totalIncVat, 142.54);
-  assert.equal(res.projectedMonthTotal, 142.54);
-  assert.equal(res.includedVat, 6.79);
-  assert.equal(res.usageBand.level, 'low');
+  assert.equal(res.totalIncVat, 193.13);
+  assert.equal(res.projectedMonthTotal, 193.13);
+  assert.equal(res.includedVat, 9.2);
+  assert.equal(res.daysUntilReorder, 72);
+  assert.equal(res.usageBand.level, 'typical');
 });
 
-test('3. calculateGasBill forecasts full month from a 7-day reading & uses seasonal annual weighting', () => {
-  const res = GasEngine.calculateGasBill({
-    prev: 1000,
-    pres: 1020,
+test('3. calculateTankBill forecasts full month from a 7-day reading & uses seasonal annual weighting', () => {
+  const res = GasEngine.calculateTankBill({
+    prevPct: 75,
+    presPct: 70,
+    tankCapacityLitres: 2000,
     daysInMonth: 31,
     readingDays: 7,
-    meterUnit: 'm3',
-    priceMode: 'per_litre',
     unitPricePence: 62.0,
     standingPencePerDay: 23.0,
-    monthIndex: 11 // Dec weight 0.16
+    monthIndex: 11,
+    reorderPct: 25
   });
 
   assert.equal(res.isValid, true);
   assert.equal(res.isPartialPeriod, true);
-  assert.equal(res.effectiveDays, 7);
-  assert.equal(res.monthDays, 31);
-  assert.equal(res.gasCostIncVat, 45.14);
+  assert.equal(res.pctUsed, 5);
+  assert.equal(res.litresUsed, 100);
+  assert.equal(res.gasCostIncVat, 62);
   assert.equal(res.standingCostIncVat, 1.61);
-  assert.equal(res.totalIncVat, 46.75);
-  assert.equal(res.projectedMonthTotal, 207.04);
-  assert.equal(res.usageBand.level, 'typical');
-  // Seasonal Dec weight (0.16) keeps annual guide realistic (~£1,333), not 12x winter (£2,484)
-  assert.ok(res.estimatedAnnualTotal >= 1200 && res.estimatedAnnualTotal <= 1500);
+  assert.equal(res.totalIncVat, 63.61);
+  // 62 / 7 * 31 = 274.57 + 7.13 = 281.70
+  assert.equal(res.projectedMonthTotal, 281.7);
+  assert.equal(res.usageBand.level, 'high');
+  assert.ok(res.estimatedAnnualTotal >= 1650 && res.estimatedAnnualTotal <= 1900);
 });
 
-test('4. calculateGasBill supports direct per_m3 pricing and flags lower readings safely', () => {
-  const direct = GasEngine.calculateGasBill({
-    prev: 500,
-    pres: 540,
+test('4. calculateTankBill detects refill when today % > previous % and flags low tank <= reorderPct', () => {
+  const refill = GasEngine.calculateTankBill({
+    prevPct: 24,
+    presPct: 80,
+    tankCapacityLitres: 2000,
     daysInMonth: 30,
     readingDays: 30,
-    meterUnit: 'm3',
-    priceMode: 'per_m3',
-    unitPricePence: 225.0,
-    standingPencePerDay: 0,
-    monthIndex: 10
+    reorderPct: 25
   });
-  assert.equal(direct.gasCostIncVat, 90);
-  assert.equal(direct.standingCostIncVat, 0);
-  assert.equal(direct.totalIncVat, 90);
+  assert.equal(refill.isValid, false);
+  assert.equal(refill.isRefill, true);
+  assert.equal(refill.litresRemaining, 1600);
+  assert.equal(refill.isLowTank, false);
 
-  const invalid = GasEngine.calculateGasBill({
-    prev: 1500,
-    pres: 1450,
+  const low = GasEngine.calculateTankBill({
+    prevPct: 40,
+    presPct: 20,
+    tankCapacityLitres: 2000,
+    daysInMonth: 30,
+    readingDays: 30,
+    reorderPct: 25
+  });
+  assert.equal(low.isValid, true);
+  assert.equal(low.isLowTank, true);
+  assert.equal(low.daysUntilReorder, 0);
+  assert.equal(low.litresRemaining, 400);
+
+  const badRange = GasEngine.calculateTankBill({
+    prevPct: 110,
+    presPct: 50,
     daysInMonth: 30,
     readingDays: 30
   });
-  assert.equal(invalid.isValid, false);
-  assert.equal(invalid.isLower, true);
-  assert.equal(invalid.totalIncVat, 0);
+  assert.equal(badRange.isValid, false);
+  assert.equal(badRange.outOfRange, true);
 });
 
 test('5. getParkHomeTips calculates savings and tracks ticked tips cleanly', () => {
