@@ -1,13 +1,8 @@
-const CACHE_NAME = 'tank-gauge-v6';
+const CACHE_NAME = 'tank-gauge-v7';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=6',
-  './engine.js?v=6',
-  './vision.js?v=6',
-  './weather.js?v=6',
-  './charts.js?v=6',
-  './app.js?v=6',
+  './engine.js?v=7',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -47,7 +42,6 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
-  // Never hijack external API calls (Open-Meteo, postcodes.io)
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) {
     return;

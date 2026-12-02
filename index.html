@@ -1,672 +1,1276 @@
 <!DOCTYPE html>
-<html lang="en-GB" data-theme="light">
+<html lang="en-GB">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0F172A" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>TankGauge — Calor & UK LPG Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#c2410c" />
+  <title>Hallforest Gas — Simple LPG Bill Checker</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html {
+      font-size: 18px;
+    }
+    html.large-text {
+      font-size: 22px;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.4;
+      height: 36px;
+    }
+    details > summary {
+      list-style: none;
+    }
+    details > summary::-webkit-details-marker {
+      display: none;
+    }
+    @media print {
+      html, html.large-text {
+        font-size: 16px !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #receiptCard {
+        box-shadow: none !important;
+        border: 2px solid #000000 !important;
+        border-radius: 0 !important;
+        padding: 20px !important;
+        margin: 0 !important;
+        width: 100% !important;
+      }
+      .print-total-banner {
+        background: #f1f5f9 !important;
+        color: #000000 !important;
+        border: 2px solid #000000 !important;
+      }
+      @page {
+        margin: 1.2cm;
+        size: auto;
+      }
+    }
+  </style>
 </head>
-<body>
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="top-header">
-      <div class="brand-wrap">
-        <img src="./icon-192.png" alt="TankGauge" class="brand-icon" />
+<body class="min-h-screen antialiased pb-14">
+
+  <!-- Top Header -->
+  <header class="no-print bg-white border-b-2 border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-12 h-12 rounded-2xl bg-orange-700 text-white flex items-center justify-center text-2xl font-black shrink-0 shadow-sm" aria-hidden="true">
+          🔥
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg font-extrabold text-slate-900 leading-tight truncate">Hallforest Gas</h1>
+          <p class="text-sm font-medium text-slate-600 leading-tight">Simple LPG Bill Checker</p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        id="btnLargeText"
+        onclick="toggleLargeText()"
+        aria-pressed="false"
+        class="min-h-[48px] px-3.5 py-2 rounded-xl border-2 border-blue-700 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-sm flex items-center gap-1.5 shrink-0 transition active:scale-95"
+      >
+        <span class="text-base font-black">Aa</span>
+        <span id="btnLargeTextLabel">Larger Text</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- STEP 1: PICK YOUR HOUSE & MONTH -->
+    <section class="no-print bg-white rounded-2xl border-2 border-slate-300 p-5 shadow-sm space-y-5" aria-labelledby="step1Title">
+      <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
+        <span class="w-9 h-9 rounded-full bg-green-700 text-white font-black text-lg flex items-center justify-center shrink-0">1</span>
         <div>
-          <h1 class="brand-title">TankGauge</h1>
-          <p class="brand-sub">Built for Calor Gas bulk tanks &amp; UK LPG meters</p>
+          <h2 id="step1Title" class="text-xl font-extrabold text-slate-900 leading-snug">Pick Your House &amp; Month</h2>
+          <p class="text-sm text-slate-600">Everything stays private on your own phone or computer.</p>
         </div>
       </div>
-      <div class="header-actions">
-        <button type="button" class="icon-btn" id="btnThemeToggle" title="Toggle Daylight / Dark Mode" aria-label="Toggle theme">🌙</button>
-        <button type="button" class="icon-btn" id="btnOpenShare" title="Share QR Code" aria-label="Share app QR">QR</button>
-        <button type="button" class="icon-btn" id="btnOpenSettings" title="Settings" aria-label="Open settings">⚙️</button>
+
+      <div class="space-y-4">
+        <div>
+          <label for="selHouse" class="block text-base font-bold text-slate-900 mb-2">
+            Your House Number
+          </label>
+          <select
+            id="selHouse"
+            onchange="onHouseChange()"
+            class="w-full min-h-[56px] px-4 py-3 text-lg font-bold text-slate-900 bg-slate-50 border-2 border-slate-400 rounded-xl focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
+          >
+            <!-- Populated by JS: optional + House 1 to 17 -->
+          </select>
+        </div>
+
+        <div>
+          <label for="selMonth" class="block text-base font-bold text-slate-900 mb-2">
+            Which Month Is This Check For?
+          </label>
+          <select
+            id="selMonth"
+            onchange="onMonthChange()"
+            class="w-full min-h-[56px] px-4 py-3 text-lg font-bold text-slate-900 bg-slate-50 border-2 border-slate-400 rounded-xl focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
+          >
+            <!-- Populated by JS: January 2026 to December 2027 -->
+          </select>
+        </div>
       </div>
-    </header>
+    </section>
 
-    <!-- Demo Ribbon -->
-    <div id="demoRibbon" class="demo-ribbon" hidden>
-      <span>Demo Mode Active (Aberdeenshire Sample)</span>
-      <button type="button" id="btnClearDemoTop">Clear &amp; Use My Tank</button>
-    </div>
+    <!-- STEP 2: ENTER YOUR GAS METER NUMBERS -->
+    <section class="no-print bg-white rounded-2xl border-2 border-slate-300 p-5 shadow-sm space-y-5" aria-labelledby="step2Title">
+      <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
+        <span class="w-9 h-9 rounded-full bg-green-700 text-white font-black text-lg flex items-center justify-center shrink-0">2</span>
+        <div>
+          <h2 id="step2Title" class="text-xl font-extrabold text-slate-900 leading-snug">Enter Your Gas Meter Numbers</h2>
+          <p class="text-sm text-slate-600">Read the black-and-white numbers on your gas meter (ignore red digits after the decimal point).</p>
+        </div>
+      </div>
 
-    <main class="main-content">
-      <!-- ==================== TAB 1: DASHBOARD ==================== -->
-      <section id="tab-dashboard" class="tab-panel active">
-        <div id="welcomeCard" class="card welcome-card" hidden>
-          <h2 class="card-title">Welcome to TankGauge</h2>
-          <p class="muted" style="margin:6px 0 12px;">
-            Snap a close-up photo of your Calor tank dial, log your last gas bill, and track your real daily &amp; monthly £ cost — completely private on your phone.
-          </p>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="btnTryDemo">✨ Try Sample Data</button>
-            <button type="button" class="btn btn-secondary" id="btnStartFirstSnap">📷 Snap Your First Dial</button>
+      <div class="space-y-5">
+        <div>
+          <label for="inPrev" class="block text-base font-bold text-slate-900 mb-1">
+            Old Reading
+          </label>
+          <p class="text-sm text-slate-600 mb-2">Number from your last bill or earlier check</p>
+          <input
+            id="inPrev"
+            type="number"
+            inputmode="decimal"
+            step="any"
+            min="0"
+            placeholder="e.g. 1420"
+            oninput="onReadingsInput()"
+            class="w-full min-h-[58px] px-4 py-3 text-2xl font-black text-slate-900 bg-slate-50 border-2 border-slate-400 rounded-xl focus:bg-white focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
+          />
+          <p id="prevAutoNote" class="hidden mt-2 text-sm font-semibold text-green-800 bg-green-50 border border-green-300 rounded-xl px-3 py-2"></p>
+        </div>
+
+        <div>
+          <label for="inPres" class="block text-base font-bold text-slate-900 mb-1">
+            New Reading
+          </label>
+          <p class="text-sm text-slate-600 mb-2">Number on your gas meter today (ignore red digits)</p>
+          <input
+            id="inPres"
+            type="number"
+            inputmode="decimal"
+            step="any"
+            min="0"
+            placeholder="e.g. 1480"
+            oninput="onReadingsInput()"
+            class="w-full min-h-[58px] px-4 py-3 text-2xl font-black text-slate-900 bg-white border-2 border-green-700 rounded-xl focus:ring-2 focus:ring-green-600/30 outline-none shadow-sm"
+          />
+        </div>
+
+        <!-- Simple Time Between Readings Selector -->
+        <div class="space-y-2.5 pt-1">
+          <p class="text-base font-bold text-slate-900">Time Between These Two Readings</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              id="btnSpanMonth"
+              onclick="selectReadingSpan('month')"
+              class="min-h-[52px] px-3 py-2.5 rounded-xl border-2 font-bold text-base transition active:scale-95"
+            >
+              Full month (31 days)
+            </button>
+            <button
+              type="button"
+              id="btnSpan7"
+              onclick="selectReadingSpan('7')"
+              class="min-h-[52px] px-3 py-2.5 rounded-xl border-2 font-bold text-base transition active:scale-95"
+            >
+              1 week (7 days)
+            </button>
+            <button
+              type="button"
+              id="btnSpan14"
+              onclick="selectReadingSpan('14')"
+              class="min-h-[52px] px-3 py-2.5 rounded-xl border-2 font-bold text-base transition active:scale-95"
+            >
+              2 weeks (14 days)
+            </button>
+            <button
+              type="button"
+              id="btnSpanCustom"
+              onclick="selectReadingSpan('custom')"
+              class="min-h-[52px] px-3 py-2.5 rounded-xl border-2 font-bold text-base transition active:scale-95"
+            >
+              Other days
+            </button>
+          </div>
+
+          <div id="customDaysWrap" class="hidden pt-2">
+            <label for="inCustomDays" class="block text-sm font-bold text-slate-900 mb-1">
+              How many days between readings?
+            </label>
+            <input
+              id="inCustomDays"
+              type="number"
+              inputmode="numeric"
+              step="1"
+              min="1"
+              max="365"
+              value="10"
+              oninput="onCustomDaysInput()"
+              class="w-full min-h-[52px] px-4 py-2 text-xl font-black text-slate-900 bg-slate-50 border-2 border-blue-700 rounded-xl outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Plain-English Usage Summary / Warning -->
+      <div id="usageSummaryBox" class="hidden rounded-xl p-4 border-2 text-base font-bold"></div>
+    </section>
+
+    <!-- STEP 3: YOUR ESTIMATED GAS BILL & MONTHLY FORECAST -->
+    <section aria-labelledby="step3Title" class="space-y-4">
+      <div id="receiptCard" class="bg-white rounded-2xl border-2 border-slate-400 p-5 shadow-sm space-y-5">
+        <div class="flex items-center gap-3 border-b border-slate-200 pb-3 no-print">
+          <span class="w-9 h-9 rounded-full bg-green-700 text-white font-black text-lg flex items-center justify-center shrink-0">3</span>
+          <div>
+            <h2 id="step3Title" class="text-xl font-extrabold text-slate-900 leading-snug">Your Estimated Gas Bill</h2>
+            <p class="text-sm text-slate-600">Updated automatically as you type.</p>
           </div>
         </div>
 
-        <div class="card">
-          <div id="heroGaugeContainer"></div>
+        <!-- Calm Empty / Incomplete Prompt -->
+        <div id="emptyBillPrompt" class="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-6 text-center space-y-2">
+          <p class="text-lg font-bold text-slate-800">Ready when you are</p>
+          <p class="text-base text-slate-600">Type your old and new gas meter numbers in Step 2 to see your bill and monthly estimate.</p>
         </div>
 
-        <div class="kpi-grid">
-          <div class="kpi-pill">
-            <div class="kpi-val" id="kpiDailyCost">—</div>
-            <div class="kpi-lbl">£ / Day</div>
-            <div class="kpi-sub" id="kpiLitresDay">— L/day</div>
-          </div>
-          <div class="kpi-pill">
-            <div class="kpi-val" id="kpiMonthlyCost">—</div>
-            <div class="kpi-lbl">Est. Month</div>
-            <div class="kpi-sub" id="kpiKwhDay">— kWh/day</div>
-          </div>
-          <div class="kpi-pill">
-            <div class="kpi-val" id="kpiCurrentPpl">—</div>
-            <div class="kpi-lbl">Current p/L</div>
-            <div class="kpi-sub" id="kpiPplDelta">UK VAT inc.</div>
-          </div>
-        </div>
-
-        <!-- Usage & Weather Graph -->
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Consumption &amp; Weather</h2>
-            <div class="seg-group" id="granularityToggle">
-              <button type="button" class="seg-btn active" data-gran="daily">Daily</button>
-              <button type="button" class="seg-btn" data-gran="monthly">Monthly</button>
-            </div>
-          </div>
-          <div class="seg-bar">
-            <div class="seg-group" id="metricToggle">
-              <button type="button" class="seg-btn active" data-metric="cost">£ Cost</button>
-              <button type="button" class="seg-btn" data-metric="litres">Litres</button>
-              <button type="button" class="seg-btn" data-metric="kwh">kWh</button>
-            </div>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnToggleWeatherOverlay">🌡️ °C On</button>
-          </div>
-
-          <div class="chart-box">
-            <canvas id="consumptionChartCanvas"></canvas>
-          </div>
-          <div id="chartTooltip" class="chart-tooltip" hidden></div>
-          <div class="chart-legend">
-            <span><i class="dot" style="background:var(--accent);"></i>LPG Usage</span>
-            <span><i class="dot" style="background:var(--sky);"></i>Outside Temp (°C)</span>
-            <span><i class="dot" style="background:var(--ok);"></i>★ Heating Upgrade</span>
-          </div>
-        </div>
-
-        <!-- Local Weather Insight -->
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Weather-Adjusted Check</h2>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnRefreshWeather">↻ Sync Weather</button>
-          </div>
-          <div class="weather-box">
+        <!-- Valid Bill Breakdown -->
+        <div id="billDetails" class="hidden space-y-5">
+          <!-- House & Month Header -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b-2 border-slate-200 pb-3">
             <div>
-              <strong id="weatherLocationLabel">Location not set</strong>
-              <p id="weatherInsightText" class="muted" style="margin:4px 0 0;">
-                Set your UK postcode in Settings to compare gas usage against outside temperatures.
-              </p>
+              <p class="text-sm font-bold uppercase tracking-wide text-slate-600">Hallforest Hillhead Caravan Park</p>
+              <h3 id="recHouse" class="text-2xl font-black text-slate-900">Your Home</h3>
+            </div>
+            <div class="sm:text-right">
+              <p id="recMonthLabel" class="text-lg font-extrabold text-slate-900">December 2026</p>
+              <p id="recDaysLabel" class="text-sm font-semibold text-slate-600">31 days</p>
+            </div>
+          </div>
+
+          <!-- Primary Hero Cost Card (inc. 5% UK VAT) -->
+          <div class="print-total-banner bg-green-700 text-white rounded-2xl p-5 text-center space-y-1 shadow-sm">
+            <p id="recHeroLabel" class="text-base font-bold uppercase tracking-wide opacity-95">Estimated Monthly Bill</p>
+            <p id="recHeroTotal" class="text-4xl sm:text-5xl font-black tracking-tight">£0.00</p>
+            <p id="recHeroSub" class="text-sm font-medium opacity-95 pt-1">Includes 5% UK VAT • £0.00 per day</p>
+          </div>
+
+          <!-- Monthly Forecast Card (Shown clearly when checking a partial period like 7 or 14 days) -->
+          <div id="monthlyGuessCard" class="hidden bg-blue-50 border-2 border-blue-700 rounded-2xl p-4 text-center space-y-1">
+            <p id="recMonthlyGuessLabel" class="text-base font-extrabold text-blue-900">Estimated Full Month (31 days)</p>
+            <p id="recMonthlyGuessTotal" class="text-3xl font-black text-blue-950">£0.00</p>
+            <p id="recMonthlyGuessSub" class="text-sm font-semibold text-blue-900">Based on your daily pace over 7 days</p>
+          </div>
+
+          <!-- Meter & Seasonal Usage Check -->
+          <div class="bg-slate-100 rounded-xl p-4 space-y-2 border border-slate-200">
+            <p id="recReadingsLine" class="text-base font-bold text-slate-900">Meter: 0 → 0 (0 m³)</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="recSeasonBadge" class="inline-block px-3 py-1 rounded-full text-sm font-extrabold bg-white border border-slate-300 text-slate-900"></span>
+            </div>
+            <p id="recSeasonSummary" class="text-sm text-slate-700"></p>
+            <p id="recAnnualGuide" class="text-sm font-semibold text-slate-700"></p>
+          </div>
+
+          <!-- Simple 3-Row Breakdown -->
+          <div class="divide-y-2 divide-slate-200 border-2 border-slate-200 rounded-xl overflow-hidden">
+            <div class="p-4 flex items-center justify-between gap-3 bg-white">
+              <div>
+                <p class="text-base font-bold text-slate-900">Gas used</p>
+                <p id="recGasSub" class="text-sm text-slate-600">0 m³ ≈ 0 litres</p>
+              </div>
+              <p id="recGasCost" class="text-xl font-extrabold text-slate-900 shrink-0">£0.00</p>
+            </div>
+
+            <div id="recStandingRow" class="p-4 flex items-center justify-between gap-3 bg-white">
+              <div>
+                <p id="recStandingTitle" class="text-base font-bold text-slate-900">Standing charge (31 days)</p>
+                <p id="recStandingSub" class="text-sm text-slate-600">31 days × 23p/day</p>
+              </div>
+              <p id="recStandingCost" class="text-xl font-extrabold text-slate-900 shrink-0">£7.13</p>
+            </div>
+
+            <div class="p-4 flex items-center justify-between gap-3 bg-green-50">
+              <div>
+                <p class="text-lg font-black text-slate-900">Estimated Total (inc. 5% UK VAT)</p>
+                <p id="recVatNote" class="text-sm text-slate-600">Includes £0.00 VAT (5%)</p>
+              </div>
+              <p id="recTotalBottom" class="text-2xl font-black text-green-800 shrink-0">£0.00</p>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Calor Price Watchdog Summary -->
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Calor Price Watchdog</h2>
-            <span id="watchdogBadge" class="status-pill badge-muted">—</span>
+      <!-- Two Big Action Buttons -->
+      <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onclick="shareOrCopyBill()"
+          class="min-h-[56px] px-5 py-3.5 rounded-xl bg-green-700 hover:bg-green-800 text-white font-extrabold text-base shadow-sm flex items-center justify-center gap-2 transition active:scale-95"
+        >
+          <span aria-hidden="true">💬</span>
+          <span>Share / Copy Result</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="window.print()"
+          class="min-h-[56px] px-5 py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-base shadow-sm flex items-center justify-center gap-2 transition active:scale-95"
+        >
+          <span aria-hidden="true">🖨️</span>
+          <span>Print / Save PDF</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SIMPLE WAYS TO LOWER YOUR GAS BILL (PROMINENT ADVICE CARD) -->
+    <section class="no-print bg-white rounded-2xl border-2 border-slate-300 p-5 shadow-sm space-y-4" aria-labelledby="tipsTitle">
+      <div class="flex items-start gap-3 border-b border-slate-200 pb-3">
+        <span class="w-9 h-9 rounded-full bg-orange-700 text-white font-black text-lg flex items-center justify-center shrink-0" aria-hidden="true">🔥</span>
+        <div>
+          <h2 id="tipsTitle" class="text-xl font-extrabold text-slate-900 leading-snug">Simple Ways to Lower Your Gas Bill</h2>
+          <p id="tipsHeadline" class="text-sm font-semibold text-green-800 mt-0.5"></p>
+        </div>
+      </div>
+
+      <!-- Top 3 Free Quick Wins -->
+      <div class="space-y-3">
+        <p class="text-base font-extrabold text-slate-900">Free Things You Can Do Today (£0)</p>
+        <div id="quickWinsList" class="space-y-3"></div>
+      </div>
+
+      <!-- Collapsible More Tips & Free Scotland Help -->
+      <details class="border-2 border-slate-200 rounded-xl overflow-hidden group">
+        <summary class="cursor-pointer min-h-[54px] px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between gap-3 select-none">
+          <span class="text-base font-bold text-slate-900">More Tips &amp; Free Scotland Help</span>
+          <span class="text-sm font-bold text-blue-700 shrink-0 group-open:hidden">Show ▼</span>
+          <span class="text-sm font-bold text-blue-700 shrink-0 hidden group-open:inline">Hide ▲</span>
+        </summary>
+        <div class="p-4 border-t-2 border-slate-200 space-y-4 bg-white">
+          <div class="space-y-3">
+            <p class="text-base font-extrabold text-slate-900">Low-Cost Home Tweaks</p>
+            <div id="lowCostList" class="space-y-3"></div>
           </div>
-          <p id="watchdogSummaryText" class="muted" style="margin:0;">
-            Enter your latest Calor bill to benchmark your pence-per-litre against UK bulk LPG bands.
+          <div class="space-y-3 pt-2 border-t border-slate-200">
+            <p class="text-base font-extrabold text-slate-900">Free Advice &amp; Grants in Scotland</p>
+            <div id="grantsList" class="space-y-3"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- COLLAPSIBLE: GAS RATES & METER SETTINGS -->
+    <details class="no-print bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden group">
+      <summary class="cursor-pointer min-h-[58px] px-5 py-4 flex items-center justify-between gap-3 bg-slate-50 hover:bg-slate-100 transition select-none">
+        <span class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <span aria-hidden="true">⚙️</span>
+          <span>Gas Rates &amp; Meter Settings (Already Set Up)</span>
+        </span>
+        <span class="text-sm font-bold text-blue-700 shrink-0 group-open:hidden">Open ▼</span>
+        <span class="text-sm font-bold text-blue-700 shrink-0 hidden group-open:inline">Close ▲</span>
+      </summary>
+
+      <div class="p-5 border-t-2 border-slate-200 space-y-4">
+        <p class="text-sm text-slate-600">
+          Standard UK LPG rates (including 5% VAT) are already filled in. Only change these if your supplier bill shows a different price.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="inMeterUnit" class="block text-sm font-bold text-slate-900 mb-1">Your Meter Reads In</label>
+            <select
+              id="inMeterUnit"
+              onchange="onRatesChanged()"
+              class="w-full min-h-[52px] px-3.5 py-2 text-base font-bold text-slate-900 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-blue-700 outline-none"
+            >
+              <option value="m3">m³ (Metric — standard)</option>
+              <option value="ft3">ft³ (Imperial)</option>
+              <option value="litres">Litres</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="inPriceMode" class="block text-sm font-bold text-slate-900 mb-1">Price Shown On Your Bill</label>
+            <select
+              id="inPriceMode"
+              onchange="onRatesChanged()"
+              class="w-full min-h-[52px] px-3.5 py-2 text-base font-bold text-slate-900 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-blue-700 outline-none"
+            >
+              <option value="per_litre">Pence per litre (Calor standard)</option>
+              <option value="per_m3">Pence per m³ (Direct meter rate)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="inUnitPrice" id="lblUnitPrice" class="block text-sm font-bold text-slate-900 mb-1">Gas Price (p/litre, inc. VAT)</label>
+            <input
+              id="inUnitPrice"
+              type="number"
+              inputmode="decimal"
+              step="0.1"
+              min="0"
+              oninput="onRatesChanged()"
+              class="w-full min-h-[52px] px-3.5 py-2 text-lg font-bold text-slate-900 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-blue-700 outline-none"
+            />
+            <p id="unitPriceEquiv" class="text-sm text-slate-600 mt-1"></p>
+          </div>
+
+          <div>
+            <label for="inStandingPence" class="block text-sm font-bold text-slate-900 mb-1">Standing Charge (p/day, inc. VAT)</label>
+            <input
+              id="inStandingPence"
+              type="number"
+              inputmode="decimal"
+              step="0.1"
+              min="0"
+              oninput="onRatesChanged()"
+              class="w-full min-h-[52px] px-3.5 py-2 text-lg font-bold text-slate-900 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-blue-700 outline-none"
+            />
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="resetGasDefaults()"
+          class="w-full min-h-[52px] px-4 py-3 rounded-xl border-2 border-slate-400 bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-base transition active:scale-95"
+        >
+          ↺ Reset to Park Defaults
+        </button>
+      </div>
+    </details>
+
+    <!-- COLLAPSIBLE: PAST MONTHS SAVED ON THIS PHONE -->
+    <details class="no-print bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden group">
+      <summary class="cursor-pointer min-h-[58px] px-5 py-4 flex items-center justify-between gap-3 bg-slate-50 hover:bg-slate-100 transition select-none">
+        <span class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <span aria-hidden="true">📁</span>
+          <span>Past Months Saved on This Phone</span>
+        </span>
+        <span class="text-sm font-bold text-blue-700 shrink-0 group-open:hidden">Open ▼</span>
+        <span class="text-sm font-bold text-blue-700 shrink-0 hidden group-open:inline">Close ▲</span>
+      </summary>
+
+      <div class="p-5 border-t-2 border-slate-200 space-y-5">
+        <div class="bg-slate-50 border border-slate-300 rounded-xl p-4 space-y-3">
+          <p class="text-base font-bold text-slate-900">
+            Paper gas bill photo for <span id="vaultMonthLabel">this month</span>
           </p>
-        </div>
-
-        <!-- Reading History -->
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Recent Dial Readings</h2>
-            <span class="muted" id="readingCountLabel">0 logged</span>
-          </div>
-          <div id="readingHistoryList" class="list-stack"></div>
-        </div>
-      </section>
-
-      <!-- ==================== TAB 2: SNAP DIAL ==================== -->
-      <section id="tab-snap" class="tab-panel">
-        <!-- Bulk Tank Guided Camera Card -->
-        <div class="card" id="bulkCameraCard">
-          <div class="card-title-row">
-            <h2 class="card-title">Guided Calor Dial Snap</h2>
-            <span class="muted">Hold phone flat above dial</span>
-          </div>
-
-          <div class="camera-stage" id="cameraStage">
-            <video id="cameraVideo" class="camera-video" playsinline muted hidden></video>
-            <div class="reticle-overlay" id="reticleOverlay" hidden>
-              <div class="reticle-ring">
-                <span class="reticle-top-mark">50% AT TOP</span>
-              </div>
-              <div id="tiltBadge" class="tilt-badge">Zoom so dial fits ring</div>
-            </div>
-            <div id="cameraPlaceholder" class="camera-placeholder">
-              <div style="font-size:2rem;">📷</div>
-              <div><strong>Tap below to open your rear camera</strong><br /><span style="font-size:0.84rem;opacity:0.85;">Starts at 2.0x zoom — or pick a saved photo from your gallery</span></div>
-              <button type="button" class="btn btn-primary" id="btnStartCamera">📷 Open Live Camera</button>
-            </div>
-          </div>
-
-          <div id="cameraControlsRow" class="field-grid" style="margin-top:10px;" hidden>
-            <div class="field" id="zoomControlWrap" style="margin-bottom:0;" hidden>
-              <label for="cameraZoomSlider">Zoom (<span id="zoomValueLabel">2.0x</span>)</label>
-              <input type="range" id="cameraZoomSlider" min="1" max="5" step="0.1" value="2" />
-            </div>
-            <div style="display:flex;align-items:flex-end;gap:8px;">
-              <button type="button" class="btn btn-secondary btn-block" id="btnToggleTorch" hidden>🔦 Light Off</button>
-            </div>
-          </div>
-
-          <div class="btn-row" style="margin-top:12px;">
-            <button type="button" class="btn btn-primary" id="btnCaptureFrame" hidden>📸 Capture Dial</button>
-            <label class="btn btn-secondary" for="dialPhotoUpload" style="margin:0;">
-              🖼️ Pick Saved Photo
-              <input type="file" id="dialPhotoUpload" accept="image/*" hidden />
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <label
+              for="paperBillInput"
+              class="cursor-pointer flex-1 min-h-[52px] px-4 py-3 rounded-xl border-2 border-blue-700 bg-white hover:bg-blue-50 text-blue-800 font-bold text-base flex items-center justify-center gap-2 transition active:scale-95"
+            >
+              <span aria-hidden="true">📷</span>
+              <span>Save Photo of Paper Gas Bill</span>
             </label>
-            <button type="button" class="btn btn-secondary" id="btnTestSampleDial">🎯 Test Sample Dial</button>
-          </div>
-          <div id="samplePresetBar" class="seg-bar" style="margin-top:8px;" hidden>
-            <span class="muted" style="align-self:center;margin-right:4px;">Test dial at:</span>
-            <button type="button" class="btn btn-sm btn-secondary sample-dial-btn" data-pct="22">22% (Low)</button>
-            <button type="button" class="btn btn-sm btn-secondary sample-dial-btn" data-pct="48">48%</button>
-            <button type="button" class="btn btn-sm btn-secondary sample-dial-btn" data-pct="76">76%</button>
-          </div>
-        </div>
-
-        <!-- Bulk Needle Confirmation Card -->
-        <div class="card" id="confirmNeedleCard" hidden>
-          <div class="card-title-row">
-            <h2 class="card-title" id="confirmCardTitle">Confirm Needle Reading</h2>
-            <span id="confidenceBadge" class="status-pill badge-ok">Auto Match</span>
-          </div>
-
-          <div class="seg-group" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px;">
-            <button type="button" class="seg-btn" id="btnModeFit">1. 🔍 Fit Dial in Ring</button>
-            <button type="button" class="seg-btn active" id="btnModeNeedle">2. 🎯 Confirm Needle</button>
+            <input
+              type="file"
+              id="paperBillInput"
+              accept="image/*"
+              capture="environment"
+              class="hidden"
+              onchange="handlePaperBillPhoto(event)"
+            />
+            <button
+              type="button"
+              id="btnDeletePaperPhoto"
+              onclick="deletePaperBillPhoto()"
+              class="hidden min-h-[52px] px-4 py-3 rounded-xl border-2 border-red-300 bg-red-50 hover:bg-red-100 text-red-800 font-bold text-base transition active:scale-95"
+            >
+              Remove Photo
+            </button>
           </div>
 
-          <p id="confirmStepHelper" class="muted" style="margin:0 0 8px;">
-            Drag the glowing orange line to match your needle tip, or tap <strong>-0.5% / +0.5%</strong>.
-          </p>
-
-          <div id="mapDialBanner" class="alert-banner alert-warn" hidden style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span id="mapDialPrompt">Step 1 of 4: Tap the CENTRE PIN where the needle turns</span>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnCancelMapDial">Cancel</button>
-          </div>
-
-          <canvas id="dialOverlayCanvas" class="overlay-canvas"></canvas>
-
-          <!-- Step 1 Controls: Fit Dial in Ring -->
-          <div id="fitControlsBox" style="margin-top:12px;" hidden>
-            <div class="field-grid">
-              <div class="field" style="margin-bottom:8px;">
-                <label for="fitZoomSlider">Zoom Dial (<span id="fitZoomLbl">1.0x</span>)</label>
-                <input type="range" id="fitZoomSlider" min="1" max="6" step="0.1" value="1" />
-              </div>
-              <div class="field" style="margin-bottom:8px;">
-                <label for="fitRotSlider">Straighten 50% Top (<span id="fitRotLbl">0°</span>)</label>
-                <input type="range" id="fitRotSlider" min="-45" max="45" step="1" value="0" />
-              </div>
-            </div>
-            <button type="button" class="btn btn-primary btn-block" id="btnDetectFromFit">🎯 Read Needle Now</button>
-          </div>
-
-          <!-- Step 2 Controls: Confirm Needle & Save -->
-          <div id="needleControlsBox">
-            <div class="nudge-row">
-              <button type="button" class="btn btn-secondary" id="btnNudgeDown">−0.5%</button>
-              <div class="detected-pct-readout" id="detectedPctDisplay">50.0%</div>
-              <button type="button" class="btn btn-secondary" id="btnNudgeUp">+0.5%</button>
-            </div>
-
-            <div class="btn-row" style="margin-bottom:10px;">
-              <button type="button" class="btn btn-sm btn-secondary" id="btnStartMapDial">📍 Map My Dial</button>
-              <button type="button" class="btn btn-sm btn-secondary" id="btnReScanNeedle">↻ Re-scan Needle</button>
-            </div>
-
-            <div id="refillDetectBanner" class="alert-banner alert-warn" hidden>
-              🚚 Tank level jumped up — looks like a Calor refill! We won't count this jump as gas burned.
-              <label class="checkbox-row" style="margin-top:4px;min-height:32px;">
-                <input type="checkbox" id="chkReadingIsRefill" checked />
-                <span>Mark as Tank Refill Delivery</span>
-              </label>
-            </div>
-
-            <div class="field-grid">
-              <div class="field">
-                <label for="bulkReadingDate">Date</label>
-                <input type="date" id="bulkReadingDate" />
-              </div>
-              <div class="field">
-                <label>Estimated Tank Vol.</label>
-                <input type="text" id="bulkReadingLitresPreview" readonly />
-              </div>
-            </div>
-            <div class="field">
-              <label for="bulkReadingNote">Note (optional)</label>
-              <input type="text" id="bulkReadingNote" placeholder="e.g. Frosty morning check" />
-            </div>
-
-            <div class="btn-row">
-              <button type="button" class="btn btn-primary" id="btnSaveBulkReading">✅ Save Reading</button>
-              <button type="button" class="btn btn-secondary" id="btnDiscardSnap">Retake</button>
-            </div>
+          <div id="paperPhotoPreviewBox" class="hidden rounded-xl overflow-hidden border-2 border-slate-300 bg-white">
+            <img
+              id="paperPhotoImg"
+              src=""
+              alt="Saved paper gas bill"
+              onclick="openFullscreenPhoto()"
+              class="w-full h-48 object-cover object-top cursor-pointer"
+            />
+            <button
+              type="button"
+              onclick="openFullscreenPhoto()"
+              class="w-full min-h-[48px] bg-slate-900 text-white font-bold text-sm px-4 py-2 text-center"
+            >
+              🔍 Tap to View Full Screen
+            </button>
           </div>
         </div>
 
-        <!-- Piped Meter Mode Card -->
-        <div class="card" id="meterSnapCard" hidden>
-          <div class="card-title-row">
-            <h2 class="card-title">Log Piped LPG Meter</h2>
-            <span class="muted" id="meterUnitBadge">m³</span>
-          </div>
-          <div class="field">
-            <label for="meterValueInput">Current Meter Reading (<span id="meterUnitLabel">m³</span>)</label>
-            <input type="number" step="0.01" id="meterValueInput" placeholder="e.g. 1428.50" />
-          </div>
-          <div class="field-grid">
-            <div class="field">
-              <label for="meterReadingDate">Date</label>
-              <input type="date" id="meterReadingDate" />
-            </div>
-            <div class="field">
-              <label for="meterReadingNote">Note (optional)</label>
-              <input type="text" id="meterReadingNote" placeholder="e.g. Box check" />
-            </div>
-          </div>
-          <div class="btn-row" style="margin-bottom:10px;">
-            <label class="btn btn-secondary" for="meterPhotoUpload" style="margin:0;">
-              🖼️ Pick Meter Photo (Optional)
-              <input type="file" id="meterPhotoUpload" accept="image/*" hidden />
-            </label>
-          </div>
-          <button type="button" class="btn btn-primary btn-block" id="btnSaveMeterReading">✅ Save Meter Reading</button>
+        <div class="space-y-2.5">
+          <h3 class="text-base font-bold text-slate-900">
+            Saved gas checks for <span id="historyHouseLabel">your home</span>
+          </h3>
+          <div id="historyList" class="space-y-2.5"></div>
         </div>
-      </section>
+      </div>
+    </details>
 
-      <!-- ==================== TAB 3: BILLS ==================== -->
-      <section id="tab-bills" class="tab-panel">
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Add Calor / LPG Bill</h2>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnOpenTankHelper">🧮 Tank Size Helper</button>
-          </div>
+    <!-- COLLAPSIBLE: QUICK HELP -->
+    <details class="no-print bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden group">
+      <summary class="cursor-pointer min-h-[58px] px-5 py-4 flex items-center justify-between gap-3 bg-slate-50 hover:bg-slate-100 transition select-none">
+        <span class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <span aria-hidden="true">❓</span>
+          <span>Quick Help</span>
+        </span>
+        <span class="text-sm font-bold text-blue-700 shrink-0 group-open:hidden">Open ▼</span>
+        <span class="text-sm font-bold text-blue-700 shrink-0 hidden group-open:inline">Close ▲</span>
+      </summary>
 
-          <form id="billForm">
-            <div class="field-grid">
-              <div class="field">
-                <label for="billDate">Delivery / Bill Date</label>
-                <input type="date" id="billDate" required />
-              </div>
-              <div class="field">
-                <label for="billSupplier">Supplier</label>
-                <input type="text" id="billSupplier" value="Calor Gas" />
-              </div>
-            </div>
+      <div class="p-5 border-t-2 border-slate-200">
+        <ul class="space-y-3 text-base text-slate-800 list-disc pl-5">
+          <li>
+            <strong>Reading your gas meter:</strong> Write down the black-and-white digits from left to right. You can ignore any red numbers after the decimal point.
+          </li>
+          <li>
+            <strong>Monthly cost guess:</strong> If you enter a 1-week or 2-week check, the app scales your daily pace to estimate the full calendar month, and adjusts yearly guides for winter vs summer heating.
+          </li>
+          <li>
+            <strong>100% private on your phone:</strong> Nothing is sent over the internet. Your house number, meter readings, and any saved bill photos stay strictly on your own device.
+          </li>
+        </ul>
+      </div>
+    </details>
 
-            <div class="field-grid">
-              <div class="field">
-                <label for="billLitres" id="billQtyLabel">Litres Delivered</label>
-                <input type="number" step="0.1" min="1" id="billLitres" placeholder="e.g. 1000" required />
-              </div>
-              <div class="field">
-                <label for="billUnitType">Unit</label>
-                <select id="billUnitType">
-                  <option value="litres">Litres (Bulk Tank)</option>
-                  <option value="m3">m³ (Piped Meter)</option>
-                  <option value="ft3">ft³ (Imperial Meter)</option>
-                </select>
-              </div>
-            </div>
+  </main>
 
-            <div class="field-grid">
-              <div class="field">
-                <label for="billTotalPaid">Total Paid (£)</label>
-                <input type="number" step="0.01" min="0" id="billTotalPaid" placeholder="e.g. 650.00" />
-              </div>
-              <div class="field">
-                <label for="billUnitPrice">OR Unit Price (p/L)</label>
-                <input type="number" step="0.01" min="0" id="billUnitPrice" placeholder="e.g. 65.0" />
-              </div>
-            </div>
-
-            <div class="field-grid">
-              <div class="field">
-                <label for="billStandingCharge">Standing Charge (p/day)</label>
-                <input type="number" step="0.1" min="0" id="billStandingCharge" value="23.0" />
-              </div>
-              <div class="field" style="justify-content:flex-end;">
-                <label class="checkbox-row">
-                  <input type="checkbox" id="billVatIncluded" checked />
-                  <span>Prices include 5% UK VAT</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="billNote">Note (optional)</label>
-              <input type="text" id="billNote" placeholder="e.g. Autumn top-up" />
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-block">💾 Save Gas Bill</button>
-          </form>
-        </div>
-
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Price per Litre Trend (inc. 5% VAT)</h2>
-            <span class="muted">Green = Typical UK 55–68p/L</span>
-          </div>
-          <div class="chart-box">
-            <canvas id="priceTrendCanvas"></canvas>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Saved Bills</h2>
-            <span class="muted" id="billCountLabel">0 bills</span>
-          </div>
-          <div id="billHistoryList" class="list-stack"></div>
-        </div>
-      </section>
-
-      <!-- ==================== TAB 4: ADVISOR ==================== -->
-      <section id="tab-advisor" class="tab-panel">
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Your Home &amp; Heater Setup</h2>
-            <span class="muted">6 quick taps</span>
-          </div>
-
-          <div class="field-grid">
-            <div class="field">
-              <label for="profHomeType">Home Type</label>
-              <select id="profHomeType">
-                <option value="park_home">Park Home / Lodge</option>
-                <option value="stone_cottage">Stone / Rural Cottage</option>
-                <option value="detached_modern">Detached House</option>
-                <option value="semi_terrace">Semi / Terrace</option>
-                <option value="bungalow">Bungalow</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="profHeaterType">Heater / Boiler</label>
-              <select id="profHeaterType">
-                <option value="condensing_combi">Modern Condensing Combi</option>
-                <option value="system_tank">System Boiler + Water Tank</option>
-                <option value="old_boiler">Older Non-Condensing Boiler</option>
-                <option value="warm_air">Warm-Air Gas Heater</option>
-                <option value="gas_fires">Gas Fires / Convector</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="field-grid">
-            <div class="field">
-              <label for="profControls">Controls</label>
-              <select id="profControls">
-                <option value="smart_trv">Smart Stat + Room TRVs</option>
-                <option value="programmer_stat">Timer + Room Stat</option>
-                <option value="basic_on_off">Basic On/Off Only</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="profFlowTemp">Radiator Temp Setting</label>
-              <select id="profFlowTemp">
-                <option value="high_70plus">High (70–80°C / Default)</option>
-                <option value="medium_60_70">Medium (61–69°C)</option>
-                <option value="low_under_60">Low (55–60°C / Condensing)</option>
-                <option value="unknown">Not Sure</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="field-grid">
-            <div class="field">
-              <label for="profInsulation">Insulation Level</label>
-              <select id="profInsulation">
-                <option value="poor">Draughty / Older</option>
-                <option value="average">Average Double Glazed</option>
-                <option value="good">Well Insulated</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="profRegion">UK Region (Grants)</label>
-              <select id="profRegion">
-                <option value="scotland">Scotland</option>
-                <option value="england_wales">England &amp; Wales</option>
-                <option value="ni">Northern Ireland</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Savings Summary -->
-        <div class="card">
-          <div class="card-title-row">
-            <h2 class="card-title">Tailored Annual Savings</h2>
-            <span id="adviceBasisBadge" class="status-pill badge-muted">Estimated</span>
-          </div>
-          <div class="kpi-grid">
-            <div class="kpi-pill">
-              <div class="kpi-val" style="color:var(--ok);" id="advImplementedVal">£0</div>
-              <div class="kpi-lbl">Saved / Yr</div>
-            </div>
-            <div class="kpi-pill">
-              <div class="kpi-val" style="color:var(--accent);" id="advRemainingVal">£0</div>
-              <div class="kpi-lbl">Still Available</div>
-            </div>
-            <div class="kpi-pill">
-              <div class="kpi-val" id="advBaselineVal">£1,450</div>
-              <div class="kpi-lbl">Est. Yearly Gas</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title" style="margin-bottom:10px;">1. £0 Quick Wins Today</h2>
-          <div id="tipsQuickWins" class="list-stack"></div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title" style="margin-bottom:10px;">2. Low-Cost Tweaks (£15–£250)</h2>
-          <div id="tipsLowCost" class="list-stack"></div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title" style="margin-bottom:10px;">3. Major Upgrades &amp; UK Grants</h2>
-          <div id="tipsMajorUpgrades" class="list-stack"></div>
-          <div id="grantLinksBox" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
-        </div>
-      </section>
-    </main>
-
-    <!-- Bottom Tab Bar -->
-    <nav class="bottom-nav" aria-label="Primary navigation">
-      <button type="button" class="nav-btn active" data-tab="dashboard">
-        <span class="nav-ico">📊</span><span>Dashboard</span>
+  <!-- FULLSCREEN PAPER BILL PHOTO MODAL -->
+  <div id="photoModal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4" role="dialog" aria-modal="true" aria-labelledby="modalPhotoTitle">
+    <div class="flex items-center justify-between text-white gap-3">
+      <span id="modalPhotoTitle" class="text-lg font-bold">Saved Paper Gas Bill</span>
+      <button
+        type="button"
+        onclick="closeFullscreenPhoto()"
+        class="min-h-[48px] px-4 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-base"
+      >
+        Close
       </button>
-      <button type="button" class="nav-btn" data-tab="snap">
-        <span class="nav-ico">📷</span><span>Snap Dial</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="bills">
-        <span class="nav-ico">🧾</span><span>Bills</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="advisor">
-        <span class="nav-ico">🔥</span><span>Advisor</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- ==================== SETTINGS MODAL ==================== -->
-  <div id="settingsModal" class="modal-backdrop" hidden>
-    <div class="modal-sheet">
-      <div class="modal-head">
-        <h2 class="card-title">TankGauge Settings</h2>
-        <button type="button" class="btn btn-sm btn-secondary" data-close-modal="settingsModal">✕ Close</button>
-      </div>
-
-      <div class="field-grid">
-        <div class="field">
-          <label for="setMode">Gas Setup Mode</label>
-          <select id="setMode">
-            <option value="bulk">Bulk Calor Tank (% Dial)</option>
-            <option value="meter">Piped LPG Meter (m³ / ft³)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="setTankCapacity">Tank Size (Litres)</label>
-          <select id="setTankCapacity">
-            <option value="1200">1,200 L (Standard Small)</option>
-            <option value="1410">1,410 L (Above Ground)</option>
-            <option value="2000">2,000 L (Medium)</option>
-            <option value="2200">2,200 L (Calor Medium)</option>
-            <option value="2400">2,400 L (Large)</option>
-            <option value="4000">4,000 L (Extra Large)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="field-grid">
-        <div class="field">
-          <label for="setReorderPct">Reorder Alert (%)</label>
-          <input type="number" min="10" max="45" id="setReorderPct" value="25" />
-        </div>
-        <div class="field">
-          <label for="setMeterUnit">Piped Meter Unit</label>
-          <select id="setMeterUnit">
-            <option value="m3">m³ (Metric)</option>
-            <option value="ft3">ft³ (Imperial)</option>
-            <option value="litres">Litres</option>
-          </select>
-        </div>
-      </div>
-
-      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;" />
-
-      <div class="field">
-        <label for="setDialPreset">Dial Scale Preset</label>
-        <select id="setDialPreset">
-          <option value="rochester_5_95">Calor Rochester (5%–95%, ±140°)</option>
-          <option value="rochester_0_90">Rochester Standard (0%–90%, ±135°)</option>
-          <option value="srg_10_90">SRG / Magnetel (10%–90%, ±135°)</option>
-        </select>
-      </div>
-      <div class="field-grid">
-        <div class="field">
-          <label for="setDialRotation">Dial Rotation Offset (°): <span id="rotValLbl">0°</span></label>
-          <input type="range" id="setDialRotation" min="-180" max="180" step="1" value="0" />
-        </div>
-        <div class="field">
-          <label for="setDialSpan">Needle Sweep (°): <span id="spanValLbl">±140°</span></label>
-          <input type="range" id="setDialSpan" min="115" max="155" step="1" value="140" />
-        </div>
-      </div>
-
-      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;" />
-
-      <div class="field">
-        <label for="setLocationQuery">UK Postcode or Town (for free local weather)</label>
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="setLocationQuery" placeholder="e.g. AB51 0YX or Kintore" />
-          <button type="button" class="btn btn-secondary" id="btnSaveLocation">Find &amp; Sync</button>
-        </div>
-      </div>
-
-      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;" />
-
-      <div class="btn-row">
-        <button type="button" class="btn btn-sm btn-secondary" id="btnExportJson">⬇️ Backup JSON</button>
-        <button type="button" class="btn btn-sm btn-secondary" id="btnExportCsv">📄 Export CSV</button>
-        <label class="btn btn-sm btn-secondary" for="importJsonInput" style="margin:0;">
-          ⬆️ Restore JSON
-          <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
-        </label>
-      </div>
-      <div class="btn-row" style="margin-top:10px;">
-        <button type="button" class="btn btn-sm btn-secondary" id="btnToggleDemoSettings">✨ Load Sample Data</button>
-        <button type="button" class="btn btn-sm btn-danger" id="btnResetAll">🗑️ Reset All Data</button>
-      </div>
+    </div>
+    <div class="flex-1 flex items-center justify-center overflow-auto py-3">
+      <img id="modalPhotoImg" src="" alt="Full screen paper gas bill" class="max-w-full max-h-[82vh] object-contain rounded-xl" />
     </div>
   </div>
 
-  <!-- ==================== SHARE QR MODAL ==================== -->
-  <div id="shareModal" class="modal-backdrop" hidden>
-    <div class="modal-sheet" style="text-align:center;">
-      <div class="modal-head">
-        <h2 class="card-title">Install / Share TankGauge</h2>
-        <button type="button" class="btn btn-sm btn-secondary" data-close-modal="shareModal">✕ Close</button>
-      </div>
-      <p class="muted">Point any phone camera at this QR code to open and install TankGauge onto the home screen.</p>
-      <img src="./qr_tank_gauge.png" alt="TankGauge QR Code" class="qr-frame" />
-      <p style="font-size:0.82rem;word-break:break-all;"><strong>https://eric1ramaz-sys.github.io/tank-gauge/</strong></p>
-      <button type="button" class="btn btn-primary btn-block" id="btnCopyShareUrl">📋 Copy App Link</button>
-    </div>
-  </div>
+  <!-- LARGE ACCESSIBLE TOAST -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] bg-slate-900 text-white font-bold text-base px-5 py-3.5 rounded-2xl shadow-xl border-2 border-green-500 text-center"
+  ></div>
 
-  <!-- ==================== TANK SIZE HELPER MODAL ==================== -->
-  <div id="tankHelperModal" class="modal-backdrop" hidden>
-    <div class="modal-sheet">
-      <div class="modal-head">
-        <h2 class="card-title">Help Me Find My Tank Size</h2>
-        <button type="button" class="btn btn-sm btn-secondary" data-close-modal="tankHelperModal">✕ Close</button>
-      </div>
-      <p class="muted">Use any past Calor delivery ticket where you remember roughly what the dial read before and after filling.</p>
-      <div class="field">
-        <label for="helpLitres">Litres Delivered on Ticket</label>
-        <input type="number" id="helpLitres" placeholder="e.g. 1000" />
-      </div>
-      <div class="field-grid">
-        <div class="field">
-          <label for="helpPctBefore">Dial % Before</label>
-          <input type="number" id="helpPctBefore" placeholder="e.g. 25" />
-        </div>
-        <div class="field">
-          <label for="helpPctAfter">Dial % After</label>
-          <input type="number" id="helpPctAfter" placeholder="e.g. 75" />
-        </div>
-      </div>
-      <div id="tankHelperResult" class="alert-banner alert-ok" hidden></div>
-      <div class="btn-row">
-        <button type="button" class="btn btn-secondary" id="btnCalcTankSize">Calculate Size</button>
-        <button type="button" class="btn btn-primary" id="btnApplyTankSize" hidden>Use This Tank Size</button>
-      </div>
-    </div>
-  </div>
+  <script src="./engine.js?v=7"></script>
+  <script>
+    const STORAGE_HOUSE_KEY = 'hallforest_gas_house';
+    const STORAGE_LARGE_TEXT_KEY = 'hallforest_gas_large_text';
+    const STORAGE_RATES_KEY = 'hallforest_gas_rates_v1';
+    const STORAGE_TIPS_KEY = 'hallforest_gas_tips_done';
 
-  <!-- ==================== PHOTO LIGHTBOX MODAL ==================== -->
-  <div id="photoModal" class="modal-backdrop" hidden>
-    <div class="modal-sheet" style="text-align:center;">
-      <div class="modal-head">
-        <h2 class="card-title" id="photoModalTitle">Saved Dial Photo</h2>
-        <button type="button" class="btn btn-sm btn-secondary" data-close-modal="photoModal">✕ Close</button>
-      </div>
-      <img id="photoModalImg" alt="Saved dial photo" style="width:100%;max-width:380px;border-radius:12px;" />
-    </div>
-  </div>
+    let ratesState = {
+      meterUnit: 'm3',
+      priceMode: 'per_litre',
+      unitPricePence: GasEngine.CONSTANTS.DEFAULT_PPL_INC_VAT,
+      standingPencePerDay: GasEngine.CONSTANTS.DEFAULT_STANDING_PENCE_PER_DAY
+    };
 
-  <div id="toast" class="toast" hidden></div>
+    let spanMode = 'month';
+    let lastEstimatedAnnual = GasEngine.CONSTANTS.DEFAULT_ANNUAL_BASELINE_GBP;
+    let lastCalc = null;
+    let toastTimer = null;
 
-  <script src="./engine.js?v=6"></script>
-  <script src="./vision.js?v=6"></script>
-  <script src="./weather.js?v=6"></script>
-  <script src="./charts.js?v=6"></script>
-  <script src="./app.js?v=6"></script>
+    function formatMoney(val) {
+      return '£' + GasEngine.round2(val).toFixed(2);
+    }
+
+    function formatClean(val) {
+      if (val === null || val === undefined || val === '' || isNaN(val)) return '';
+      return String(parseFloat(Number(val).toFixed(2)));
+    }
+
+    function getDefaultMonthKey() {
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      if (ym < '2026-01') return '2026-01';
+      if (ym > '2027-12') return '2027-12';
+      return ym;
+    }
+
+    function getBillsStorageKey(houseVal) {
+      return houseVal ? `hallforest_gas_house_${houseVal}_bills` : 'hallforest_gas_house_default_bills';
+    }
+
+    function loadHouseBills(houseVal) {
+      try {
+        const raw = localStorage.getItem(getBillsStorageKey(houseVal));
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveHouseBills(houseVal, data) {
+      try {
+        localStorage.setItem(getBillsStorageKey(houseVal), JSON.stringify(data));
+      } catch (e) {
+        showToast('Could not save on this device (storage may be full).');
+      }
+    }
+
+    function loadTipsDone() {
+      try {
+        const raw = localStorage.getItem(STORAGE_TIPS_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveTipsDone(map) {
+      try {
+        localStorage.setItem(STORAGE_TIPS_KEY, JSON.stringify(map));
+      } catch (e) { }
+    }
+
+    function loadSavedRates() {
+      try {
+        const raw = localStorage.getItem(STORAGE_RATES_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.meterUnit) ratesState.meterUnit = parsed.meterUnit;
+        if (parsed.priceMode) ratesState.priceMode = parsed.priceMode;
+        if (typeof parsed.unitPricePence === 'number' && !isNaN(parsed.unitPricePence)) {
+          ratesState.unitPricePence = parsed.unitPricePence;
+        }
+        if (typeof parsed.standingPencePerDay === 'number' && !isNaN(parsed.standingPencePerDay)) {
+          ratesState.standingPencePerDay = parsed.standingPencePerDay;
+        }
+      } catch (e) { }
+    }
+
+    function persistRates() {
+      try {
+        localStorage.setItem(STORAGE_RATES_KEY, JSON.stringify(ratesState));
+      } catch (e) { }
+    }
+
+    function syncRatesUI() {
+      document.getElementById('inMeterUnit').value = ratesState.meterUnit;
+      document.getElementById('inPriceMode').value = ratesState.priceMode;
+      document.getElementById('inUnitPrice').value = ratesState.unitPricePence;
+      document.getElementById('inStandingPence').value = ratesState.standingPencePerDay;
+
+      const lbl = document.getElementById('lblUnitPrice');
+      const eq = document.getElementById('unitPriceEquiv');
+      if (ratesState.priceMode === 'per_m3') {
+        lbl.textContent = 'Gas Price (p/m³, inc. VAT)';
+        const equivPpl = ratesState.unitPricePence / GasEngine.CONSTANTS.LITRES_PER_M3_VAPOUR;
+        eq.textContent = `About ${equivPpl.toFixed(1)}p per litre`;
+      } else {
+        lbl.textContent = 'Gas Price (p/litre, inc. VAT)';
+        const equivM3 = (ratesState.unitPricePence * GasEngine.CONSTANTS.LITRES_PER_M3_VAPOUR) / 100;
+        eq.textContent = `About £${equivM3.toFixed(2)} per m³`;
+      }
+    }
+
+    function populateSelectors() {
+      const selHouse = document.getElementById('selHouse');
+      selHouse.innerHTML = '<option value="">Choose your house (optional)</option>';
+      for (let i = 1; i <= 17; i++) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `House ${i}`;
+        selHouse.appendChild(opt);
+      }
+
+      const selMonth = document.getElementById('selMonth');
+      selMonth.innerHTML = '';
+      for (let y = 2026; y <= 2027; y++) {
+        for (let m = 1; m <= 12; m++) {
+          const ym = `${y}-${String(m).padStart(2, '0')}`;
+          const opt = document.createElement('option');
+          opt.value = ym;
+          opt.textContent = GasEngine.formatMonthName(ym);
+          selMonth.appendChild(opt);
+        }
+      }
+      selMonth.value = getDefaultMonthKey();
+
+      const savedHouse = localStorage.getItem(STORAGE_HOUSE_KEY);
+      if (savedHouse && parseInt(savedHouse, 10) >= 1 && parseInt(savedHouse, 10) <= 17) {
+        selHouse.value = savedHouse;
+      }
+    }
+
+    function applyLargeTextPreference() {
+      const isLarge = localStorage.getItem(STORAGE_LARGE_TEXT_KEY) === '1';
+      document.documentElement.classList.toggle('large-text', isLarge);
+      document.getElementById('btnLargeText').setAttribute('aria-pressed', isLarge ? 'true' : 'false');
+      document.getElementById('btnLargeTextLabel').textContent = isLarge ? 'Normal Text' : 'Larger Text';
+    }
+
+    function toggleLargeText() {
+      const next = !document.documentElement.classList.contains('large-text');
+      localStorage.setItem(STORAGE_LARGE_TEXT_KEY, next ? '1' : '0');
+      applyLargeTextPreference();
+    }
+
+    function updateSpanButtonsUI() {
+      const ym = document.getElementById('selMonth').value;
+      const monthDays = GasEngine.getDaysInMonth(ym);
+      document.getElementById('btnSpanMonth').textContent = `Full month (${monthDays} days)`;
+
+      const map = {
+        month: 'btnSpanMonth',
+        '7': 'btnSpan7',
+        '14': 'btnSpan14',
+        custom: 'btnSpanCustom'
+      };
+
+      Object.entries(map).forEach(([mode, id]) => {
+        const btn = document.getElementById(id);
+        const active = mode === spanMode;
+        btn.className = active
+          ? 'min-h-[52px] px-3 py-2.5 rounded-xl border-2 border-green-700 bg-green-700 text-white font-extrabold text-base shadow-sm transition active:scale-95'
+          : 'min-h-[52px] px-3 py-2.5 rounded-xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-900 font-bold text-base transition active:scale-95';
+      });
+
+      document.getElementById('customDaysWrap').classList.toggle('hidden', spanMode !== 'custom');
+    }
+
+    function selectReadingSpan(mode) {
+      spanMode = mode;
+      updateSpanButtonsUI();
+      recalculateAndRender(true);
+    }
+
+    function onCustomDaysInput() {
+      recalculateAndRender(true);
+    }
+
+    function getActiveReadingDays(monthDays) {
+      if (spanMode === '7') return 7;
+      if (spanMode === '14') return 14;
+      if (spanMode === 'custom') {
+        const v = parseInt(document.getElementById('inCustomDays').value, 10);
+        return (!isNaN(v) && v >= 1) ? v : monthDays;
+      }
+      return monthDays;
+    }
+
+    function onHouseChange() {
+      const houseVal = document.getElementById('selHouse').value;
+      localStorage.setItem(STORAGE_HOUSE_KEY, houseVal);
+      loadSelectedMonthState();
+      renderHistoryList();
+    }
+
+    function onMonthChange() {
+      updateSpanButtonsUI();
+      loadSelectedMonthState();
+    }
+
+    function loadSelectedMonthState() {
+      const houseVal = document.getElementById('selHouse').value;
+      const ym = document.getElementById('selMonth').value;
+      const prevYm = GasEngine.getPreviousMonthKey(ym);
+
+      document.getElementById('vaultMonthLabel').textContent = GasEngine.formatMonthName(ym);
+      document.getElementById('historyHouseLabel').textContent = houseVal ? `House ${houseVal}` : 'your home';
+
+      const allData = loadHouseBills(houseVal);
+      const rec = allData[ym] || null;
+      const prevRec = allData[prevYm] || null;
+
+      const prevInput = document.getElementById('inPrev');
+      const presInput = document.getElementById('inPres');
+      const autoNote = document.getElementById('prevAutoNote');
+      autoNote.classList.add('hidden');
+      autoNote.textContent = '';
+
+      const hasSaved = rec && (Number(rec.prev) > 0 || Number(rec.pres) > 0);
+      const hasPrevClosing = prevRec && Number(prevRec.pres) > 0;
+
+      if (hasSaved && rec.prev !== undefined && rec.prev !== null && rec.prev !== '') {
+        prevInput.value = formatClean(rec.prev);
+      } else if (hasPrevClosing) {
+        prevInput.value = formatClean(prevRec.pres);
+        autoNote.textContent = `Copied from your ${GasEngine.formatMonthName(prevYm)} reading`;
+        autoNote.classList.remove('hidden');
+      } else {
+        prevInput.value = '';
+      }
+
+      if (hasSaved && rec.pres !== undefined && rec.pres !== null && rec.pres !== '') {
+        presInput.value = formatClean(rec.pres);
+      } else {
+        presInput.value = '';
+      }
+
+      if (rec && rec.spanMode) {
+        spanMode = rec.spanMode;
+        if (rec.spanMode === 'custom' && rec.readingDays) {
+          document.getElementById('inCustomDays').value = rec.readingDays;
+        }
+      } else {
+        spanMode = 'month';
+      }
+
+      updateSpanButtonsUI();
+      updatePaperPhotoUI(rec && rec.photo ? rec.photo : null);
+      recalculateAndRender(false);
+    }
+
+    function onReadingsInput() {
+      recalculateAndRender(true);
+    }
+
+    function onRatesChanged() {
+      ratesState.meterUnit = document.getElementById('inMeterUnit').value || 'm3';
+      ratesState.priceMode = document.getElementById('inPriceMode').value || 'per_litre';
+      const up = parseFloat(document.getElementById('inUnitPrice').value);
+      const sp = parseFloat(document.getElementById('inStandingPence').value);
+      ratesState.unitPricePence = (!isNaN(up) && up >= 0) ? up : GasEngine.CONSTANTS.DEFAULT_PPL_INC_VAT;
+      ratesState.standingPencePerDay = (!isNaN(sp) && sp >= 0) ? sp : GasEngine.CONSTANTS.DEFAULT_STANDING_PENCE_PER_DAY;
+      persistRates();
+      syncRatesUI();
+      recalculateAndRender(true);
+    }
+
+    function resetGasDefaults() {
+      ratesState = {
+        meterUnit: 'm3',
+        priceMode: 'per_litre',
+        unitPricePence: GasEngine.CONSTANTS.DEFAULT_PPL_INC_VAT,
+        standingPencePerDay: GasEngine.CONSTANTS.DEFAULT_STANDING_PENCE_PER_DAY
+      };
+      localStorage.removeItem(STORAGE_RATES_KEY);
+      syncRatesUI();
+      recalculateAndRender(true);
+      showToast('✓ Gas rates reset to defaults.');
+    }
+
+    function recalculateAndRender(shouldSave) {
+      const houseVal = document.getElementById('selHouse').value;
+      const ym = document.getElementById('selMonth').value;
+      const daysInMonth = GasEngine.getDaysInMonth(ym);
+      const readingDays = getActiveReadingDays(daysInMonth);
+      const monthIndex = Math.max(0, Math.min(11, parseInt(ym.split('-')[1], 10) - 1));
+
+      const rawPrev = document.getElementById('inPrev').value.trim();
+      const rawPres = document.getElementById('inPres').value.trim();
+      const prev = rawPrev === '' ? null : parseFloat(rawPrev);
+      const pres = rawPres === '' ? null : parseFloat(rawPres);
+
+      const calc = GasEngine.calculateGasBill({
+        prev,
+        pres,
+        daysInMonth,
+        readingDays,
+        meterUnit: ratesState.meterUnit,
+        priceMode: ratesState.priceMode,
+        unitPricePence: ratesState.unitPricePence,
+        standingPencePerDay: ratesState.standingPencePerDay,
+        monthIndex
+      });
+
+      lastCalc = calc;
+
+      const summaryBox = document.getElementById('usageSummaryBox');
+      const emptyPrompt = document.getElementById('emptyBillPrompt');
+      const billDetails = document.getElementById('billDetails');
+
+      if (calc.isLower) {
+        summaryBox.className = 'rounded-xl p-4 border-2 border-amber-500 bg-amber-50 text-amber-950 text-base font-bold';
+        summaryBox.textContent = "Please check your numbers — Today's reading is lower than your old reading.";
+        summaryBox.classList.remove('hidden');
+        emptyPrompt.classList.remove('hidden');
+        billDetails.classList.add('hidden');
+        renderTips(GasEngine.CONSTANTS.DEFAULT_ANNUAL_BASELINE_GBP);
+        return;
+      }
+
+      if (!calc.isValid) {
+        summaryBox.classList.add('hidden');
+        emptyPrompt.classList.remove('hidden');
+        billDetails.classList.add('hidden');
+        renderTips(GasEngine.CONSTANTS.DEFAULT_ANNUAL_BASELINE_GBP);
+        return;
+      }
+
+      const unitLabel = ratesState.meterUnit === 'ft3' ? 'ft³' : (ratesState.meterUnit === 'litres' ? 'litres' : 'm³');
+      summaryBox.className = 'rounded-xl p-4 border-2 border-green-700 bg-green-50 text-green-900 text-base font-extrabold';
+      summaryBox.textContent = ratesState.meterUnit === 'litres'
+        ? `You used ${formatClean(calc.litres)} litres (about ${formatClean(calc.kwh)} kWh)`
+        : `You used ${formatClean(calc.meterUnitsUsed)} ${unitLabel} (about ${formatClean(calc.litres)} litres)`;
+      summaryBox.classList.remove('hidden');
+
+      emptyPrompt.classList.add('hidden');
+      billDetails.classList.remove('hidden');
+
+      document.getElementById('recHouse').textContent = houseVal ? `House ${houseVal}` : 'Your Home';
+      document.getElementById('recMonthLabel').textContent = GasEngine.formatMonthName(ym);
+      document.getElementById('recDaysLabel').textContent = `${calc.effectiveDays} ${calc.effectiveDays === 1 ? 'day' : 'days'}`;
+
+      if (calc.isPartialPeriod) {
+        document.getElementById('recHeroLabel').textContent = `Cost for ${calc.effectiveDays} ${calc.effectiveDays === 1 ? 'Day' : 'Days'}`;
+      } else {
+        document.getElementById('recHeroLabel').textContent = 'Estimated Monthly Bill';
+      }
+      document.getElementById('recHeroTotal').textContent = formatMoney(calc.totalIncVat);
+      document.getElementById('recHeroSub').textContent = `Includes 5% UK VAT • ${formatMoney(calc.dailyCost)} per day`;
+
+      const guessCard = document.getElementById('monthlyGuessCard');
+      if (calc.isPartialPeriod) {
+        guessCard.classList.remove('hidden');
+        document.getElementById('recMonthlyGuessLabel').textContent = `Estimated Full Month (${calc.monthDays} days)`;
+        document.getElementById('recMonthlyGuessTotal').textContent = formatMoney(calc.projectedMonthTotal);
+        document.getElementById('recMonthlyGuessSub').textContent =
+          `Based on your ${formatMoney(calc.dailyCost)}/day pace over ${calc.effectiveDays} days (approx. ${formatClean(calc.projectedMonthLitres)} litres)`;
+      } else {
+        guessCard.classList.add('hidden');
+      }
+
+      document.getElementById('recReadingsLine').textContent =
+        `Meter: ${formatClean(prev)} → ${formatClean(pres)} (${formatClean(calc.meterUnitsUsed)} ${unitLabel} ≈ ${formatClean(calc.litres)} litres)`;
+      document.getElementById('recSeasonBadge').textContent = calc.usageBand.badge;
+      document.getElementById('recSeasonSummary').textContent = calc.usageBand.summary;
+      document.getElementById('recAnnualGuide').textContent =
+        `Est. yearly guide: ~£${calc.estimatedAnnualTotal.toLocaleString('en-GB')}/yr (adjusted for winter vs summer)`;
+
+      document.getElementById('recGasSub').textContent = ratesState.priceMode === 'per_m3'
+        ? `${formatClean(calc.m3)} m³ × ${formatClean(ratesState.unitPricePence)}p/m³`
+        : `${formatClean(calc.litres)} litres × ${formatClean(ratesState.unitPricePence)}p/L`;
+      document.getElementById('recGasCost').textContent = formatMoney(calc.gasCostIncVat);
+
+      const standingRow = document.getElementById('recStandingRow');
+      if (ratesState.standingPencePerDay > 0) {
+        standingRow.classList.remove('hidden');
+        document.getElementById('recStandingTitle').textContent = `Standing charge (${calc.effectiveDays} days)`;
+        document.getElementById('recStandingSub').textContent = `${calc.effectiveDays} days × ${formatClean(ratesState.standingPencePerDay)}p/day`;
+        document.getElementById('recStandingCost').textContent = formatMoney(calc.standingCostIncVat);
+      } else {
+        standingRow.classList.add('hidden');
+      }
+
+      document.getElementById('recVatNote').textContent = `Includes ${formatMoney(calc.includedVat)} VAT (5%)`;
+      document.getElementById('recTotalBottom').textContent = formatMoney(calc.totalIncVat);
+
+      lastEstimatedAnnual = calc.estimatedAnnualTotal;
+      renderTips(lastEstimatedAnnual);
+
+      if (shouldSave) {
+        const allData = loadHouseBills(houseVal);
+        const existing = allData[ym] || {};
+        allData[ym] = {
+          ...existing,
+          prev,
+          pres,
+          meterUnit: ratesState.meterUnit,
+          meterUnitsUsed: calc.meterUnitsUsed,
+          litres: calc.litres,
+          totalIncVat: calc.totalIncVat,
+          projectedMonthTotal: calc.projectedMonthTotal,
+          readingDays: calc.effectiveDays,
+          spanMode,
+          updatedAt: new Date().toISOString()
+        };
+        saveHouseBills(houseVal, allData);
+        renderHistoryList();
+      }
+    }
+
+    function renderTips(estimatedAnnual) {
+      const doneMap = loadTipsDone();
+      const data = GasEngine.getParkHomeTips(estimatedAnnual, doneMap);
+
+      const headline = document.getElementById('tipsHeadline');
+      if (data.savedSoFar > 0) {
+        headline.textContent = `You've ticked ~£${data.savedSoFar}/year of savings — up to ~£${data.remainingPotential}/year still available.`;
+      } else {
+        headline.textContent = `Potential savings for a Hallforest park home: up to ~£${data.totalPotential}/year.`;
+      }
+
+      renderTipGroup('quickWinsList', data.quickWins);
+      renderTipGroup('lowCostList', data.lowCost);
+      renderTipGroup('grantsList', data.grants);
+    }
+
+    function renderTipGroup(containerId, tips) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+
+      tips.forEach(tip => {
+        const card = document.createElement('div');
+        card.className = tip.done
+          ? 'rounded-xl border-2 border-green-700 bg-green-50/70 p-4 space-y-2.5'
+          : 'rounded-xl border-2 border-slate-300 bg-slate-50 p-4 space-y-2.5';
+
+        const linkHtml = tip.url
+          ? `<p class="text-sm font-bold text-blue-800"><a href="${tip.url}" target="_blank" rel="noopener" class="underline">Visit Home Energy Scotland</a> • Freephone <strong>${tip.phone}</strong></p>`
+          : '';
+
+        card.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+            <h3 class="text-base font-extrabold text-slate-900 leading-snug">${tip.title}</h3>
+            <span class="inline-block shrink-0 px-3 py-1 rounded-lg bg-green-100 text-green-900 font-extrabold text-sm border border-green-300">
+              Save ~£${tip.savingAnnual}/yr
+            </span>
+          </div>
+          <p class="text-sm font-semibold text-slate-700">Cost: ${tip.costLabel}</p>
+          <p class="text-base text-slate-800 leading-relaxed">${tip.summary}</p>
+          ${linkHtml}
+          <button
+            type="button"
+            onclick="toggleTipDone('${tip.id}')"
+            class="w-full min-h-[48px] px-4 py-2 rounded-xl border-2 font-bold text-base transition active:scale-95 ${
+              tip.done
+                ? 'border-green-700 bg-green-700 text-white'
+                : 'border-slate-400 bg-white hover:bg-slate-100 text-slate-900'
+            }"
+          >
+            ${tip.done ? '✅ Done (tap to undo)' : '☐ Mark as done'}
+          </button>
+        `;
+        el.appendChild(card);
+      });
+    }
+
+    function toggleTipDone(tipId) {
+      const doneMap = loadTipsDone();
+      if (doneMap[tipId]) {
+        delete doneMap[tipId];
+      } else {
+        doneMap[tipId] = true;
+      }
+      saveTipsDone(doneMap);
+      renderTips(lastEstimatedAnnual);
+    }
+
+    function renderHistoryList() {
+      const houseVal = document.getElementById('selHouse').value;
+      const container = document.getElementById('historyList');
+      container.innerHTML = '';
+
+      const allData = loadHouseBills(houseVal);
+      const keys = Object.keys(allData)
+        .filter(k => allData[k] && (allData[k].prev || allData[k].pres || allData[k].photo))
+        .sort((a, b) => b.localeCompare(a));
+
+      if (keys.length === 0) {
+        container.innerHTML = `<p class="text-base text-slate-600">No saved gas checks yet for ${houseVal ? 'House ' + houseVal : 'your home'}.</p>`;
+        return;
+      }
+
+      keys.forEach(ym => {
+        const rec = allData[ym];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full min-h-[56px] p-4 rounded-xl border-2 border-slate-300 bg-slate-50 hover:bg-green-50 hover:border-green-700 text-left flex items-center justify-between gap-3 transition active:scale-[0.99]';
+        btn.onclick = () => {
+          const sel = document.getElementById('selMonth');
+          if ([...sel.options].some(o => o.value === ym)) {
+            sel.value = ym;
+            onMonthChange();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Loaded ${GasEngine.formatMonthName(ym)}`);
+          }
+        };
+
+        const unitLbl = rec.meterUnit === 'ft3' ? 'ft³' : (rec.meterUnit === 'litres' ? 'L' : 'm³');
+        const subText = rec.meterUnitsUsed !== undefined
+          ? `${formatClean(rec.meterUnitsUsed)} ${unitLbl} (${formatClean(rec.litres || 0)} L)${rec.photo ? ' • 📷 Photo' : ''}`
+          : (rec.photo ? '📷 Photo saved' : 'Saved');
+        const totalText = typeof rec.totalIncVat === 'number' ? formatMoney(rec.totalIncVat) : '';
+
+        btn.innerHTML = `
+          <div>
+            <p class="text-base font-extrabold text-slate-900">${GasEngine.formatMonthName(ym)}</p>
+            <p class="text-sm text-slate-600">${subText}</p>
+          </div>
+          <p class="text-lg font-black text-green-800 shrink-0">${totalText}</p>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    async function shareOrCopyBill() {
+      if (!lastCalc || !lastCalc.isValid) {
+        showToast('Please enter your old and new gas meter numbers in Step 2 first.');
+        return;
+      }
+
+      const houseVal = document.getElementById('selHouse').value;
+      const houseLabel = houseVal ? `House ${houseVal}` : 'My Home';
+      const ym = document.getElementById('selMonth').value;
+      const prev = formatClean(parseFloat(document.getElementById('inPrev').value));
+      const pres = formatClean(parseFloat(document.getElementById('inPres').value));
+      const unitLbl = ratesState.meterUnit === 'ft3' ? 'ft³' : (ratesState.meterUnit === 'litres' ? 'litres' : 'm³');
+
+      let lines = [
+        `Hallforest Gas — ${houseLabel} (${GasEngine.formatMonthName(ym)})`,
+        `Old reading: ${prev}`,
+        `New reading: ${pres}`,
+        `Gas used: ${formatClean(lastCalc.meterUnitsUsed)} ${unitLbl} (approx. ${formatClean(lastCalc.litres)} litres)`,
+        `Estimated bill (${lastCalc.effectiveDays} days, inc. 5% VAT): ${formatMoney(lastCalc.totalIncVat)}`
+      ];
+      if (lastCalc.isPartialPeriod) {
+        lines.push(`Estimated full month (${lastCalc.monthDays} days): ${formatMoney(lastCalc.projectedMonthTotal)}`);
+      }
+      const message = lines.join('\n');
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `Hallforest Gas — ${houseLabel}`,
+            text: message
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      try {
+        await navigator.clipboard.writeText(message);
+        showToast('✓ Gas summary copied! You can paste it into a message.');
+      } catch (err) {
+        alert(message);
+      }
+    }
+
+    function handlePaperBillPhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const houseVal = document.getElementById('selHouse').value;
+      const ym = document.getElementById('selMonth').value;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxDim = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+
+          const allData = loadHouseBills(houseVal);
+          const existing = allData[ym] || {};
+          allData[ym] = { ...existing, photo: dataUrl };
+          saveHouseBills(houseVal, allData);
+          updatePaperPhotoUI(dataUrl);
+          renderHistoryList();
+          showToast('✓ Paper gas bill photo saved on this phone.');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function updatePaperPhotoUI(dataUrl) {
+      const box = document.getElementById('paperPhotoPreviewBox');
+      const img = document.getElementById('paperPhotoImg');
+      const btnDel = document.getElementById('btnDeletePaperPhoto');
+      if (dataUrl) {
+        img.src = dataUrl;
+        box.classList.remove('hidden');
+        btnDel.classList.remove('hidden');
+      } else {
+        img.src = '';
+        box.classList.add('hidden');
+        btnDel.classList.add('hidden');
+      }
+    }
+
+    function deletePaperBillPhoto() {
+      if (!confirm('Remove the saved paper gas bill photo for this month?')) return;
+      const houseVal = document.getElementById('selHouse').value;
+      const ym = document.getElementById('selMonth').value;
+      const allData = loadHouseBills(houseVal);
+      if (allData[ym]) {
+        delete allData[ym].photo;
+        saveHouseBills(houseVal, allData);
+      }
+      updatePaperPhotoUI(null);
+      renderHistoryList();
+      showToast('Photo removed.');
+    }
+
+    function openFullscreenPhoto() {
+      const src = document.getElementById('paperPhotoImg').src;
+      if (!src) return;
+      const houseVal = document.getElementById('selHouse').value;
+      const ym = document.getElementById('selMonth').value;
+      document.getElementById('modalPhotoTitle').textContent =
+        `${houseVal ? 'House ' + houseVal + ' • ' : ''}${GasEngine.formatMonthName(ym)}`;
+      document.getElementById('modalPhotoImg').src = src;
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+
+    function closeFullscreenPhoto() {
+      document.getElementById('photoModal').classList.add('hidden');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3200);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyLargeTextPreference();
+      loadSavedRates();
+      populateSelectors();
+      syncRatesUI();
+      loadSelectedMonthState();
+      renderHistoryList();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    });
+  </script>
 </body>
 </html>
