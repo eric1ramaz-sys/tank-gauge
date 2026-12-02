@@ -120,7 +120,7 @@
 
         <div>
           <label for="selMonth" class="block text-base font-bold text-slate-900 mb-2">
-            Which Month Is This Check For?
+            Which Month Are You Saving This Under?
           </label>
           <select
             id="selMonth"
@@ -144,27 +144,39 @@
       </div>
 
       <div class="space-y-5">
-        <!-- Previous Dial (%) -->
-        <div>
-          <label for="inPrev" class="block text-base font-bold text-slate-900 mb-1">
-            Previous Dial (%)
-          </label>
-          <p class="text-sm text-slate-600 mb-2">Where the needle was at the start (higher number)</p>
-          <div class="relative">
-            <input
-              id="inPrev"
-              type="number"
-              inputmode="decimal"
-              step="1"
-              min="0"
-              max="100"
-              placeholder="e.g. 75"
-              oninput="onPrevInput()"
-              class="w-full min-h-[58px] pl-4 pr-12 py-3 text-2xl font-black text-slate-900 bg-slate-50 border-2 border-slate-400 rounded-xl focus:bg-white focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
-            />
-            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xl font-black text-slate-500 pointer-events-none">%</span>
+        <!-- Previous Dial (%) + 1-Tap 85% Full Tank Preset -->
+        <div class="space-y-2.5">
+          <div>
+            <label for="inPrev" class="block text-base font-bold text-slate-900 mb-1">
+              Previous Dial (%)
+            </label>
+            <p class="text-sm text-slate-600 mb-2">Where the tank started (or after your last delivery)</p>
+            <div class="relative">
+              <input
+                id="inPrev"
+                type="number"
+                inputmode="decimal"
+                step="1"
+                min="0"
+                max="100"
+                placeholder="e.g. 85"
+                oninput="onPrevInput()"
+                class="w-full min-h-[58px] pl-4 pr-12 py-3 text-2xl font-black text-slate-900 bg-slate-50 border-2 border-slate-400 rounded-xl focus:bg-white focus:border-green-700 focus:ring-2 focus:ring-green-600/30 outline-none"
+              />
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xl font-black text-slate-500 pointer-events-none">%</span>
+            </div>
           </div>
-          <p id="prevAutoNote" class="hidden mt-2 text-sm font-semibold text-green-800 bg-green-50 border border-green-300 rounded-xl px-3 py-2"></p>
+
+          <button
+            type="button"
+            onclick="setPrevToRefill85()"
+            class="w-full min-h-[50px] px-4 py-2.5 rounded-xl border-2 border-blue-700 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-base flex items-center justify-center gap-2 transition active:scale-95"
+          >
+            <span aria-hidden="true">🚚</span>
+            <span>Just Filled Up? Tap for 85%</span>
+          </button>
+
+          <p id="prevAutoNote" class="hidden text-sm font-semibold text-green-800 bg-green-50 border border-green-300 rounded-xl px-3 py-2"></p>
         </div>
 
         <!-- Visual Round Tank Dial + Slider + Nudge Buttons -->
@@ -178,27 +190,22 @@
 
           <!-- Interactive Round Tank Dial SVG -->
           <div class="flex flex-col items-center">
-            <svg id="tankDialSvg" viewBox="0 0 260 190" class="w-full max-w-[260px] select-none" role="img" aria-label="Round tank dial showing current gas percentage">
-              <!-- Base Track Arc (-135 deg to +135 deg around 130, 108 radius 78) -->
+            <svg id="tankDialSvg" viewBox="0 0 260 190" style="touch-action:none;" class="w-full max-w-[260px] select-none cursor-pointer" role="img" aria-label="Interactive round tank dial showing current gas percentage">
               <path id="dialTrackArc" fill="none" stroke="#cbd5e1" stroke-width="16" stroke-linecap="round" />
-              <!-- Red Low-Tank Arc (0% to reorderPct) -->
               <path id="dialLowArc" fill="none" stroke="#dc2626" stroke-width="16" stroke-linecap="round" />
-              <!-- Ticks and Numbers populated by JS -->
               <g id="dialTicksGroup"></g>
-              <!-- Previous level marker dot -->
               <circle id="dialPrevMarker" cx="130" cy="108" r="6" fill="#64748b" stroke="#ffffff" stroke-width="2" class="hidden" />
-              <!-- Live Rotating Needle -->
               <g id="dialNeedleGroup" transform="rotate(0 130 108)">
                 <polygon points="126,112 134,112 131.5,35 128.5,35" fill="#ea580c" stroke="#9a3412" stroke-width="1" />
+                <circle cx="130" cy="42" r="5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5" />
                 <circle cx="130" cy="108" r="9" fill="#0f172a" />
                 <circle cx="130" cy="108" r="4" fill="#ffffff" />
               </g>
-              <!-- Centered Large Readout -->
               <text id="dialSvgReadout" x="130" y="168" text-anchor="middle" font-size="28" font-weight="900" fill="#0f172a">--%</text>
             </svg>
+            <p class="text-xs font-semibold text-slate-500 mt-0.5">Tap or drag the needle on the dial, or use the slider below</p>
           </div>
 
-          <!-- Range Slider -->
           <div class="px-1">
             <input
               id="inPresSlider"
@@ -213,7 +220,6 @@
             />
           </div>
 
-          <!-- Big Numeric Input + Easy Nudge Buttons -->
           <div class="relative">
             <input
               id="inPres"
@@ -222,7 +228,7 @@
               step="1"
               min="0"
               max="100"
-              placeholder="e.g. 60"
+              placeholder="e.g. 50"
               oninput="onPresInput()"
               class="w-full min-h-[58px] pl-4 pr-12 py-3 text-2xl font-black text-slate-900 bg-white border-2 border-green-700 rounded-xl focus:ring-2 focus:ring-green-600/30 outline-none shadow-sm"
             />
@@ -253,9 +259,49 @@
         <!-- Low-Tank Warning Banner -->
         <div id="lowTankBanner" class="hidden rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-base font-bold text-amber-950"></div>
 
-        <!-- Simple Time Between Readings Selector -->
+        <!-- Time Between Readings Selector (with Since Last Refill Date Picker) -->
         <div class="space-y-2.5 pt-1">
           <p class="text-base font-bold text-slate-900">Time Between These Two Readings</p>
+
+          <button
+            type="button"
+            id="btnSpanDates"
+            onclick="selectReadingSpan('dates')"
+            class="w-full min-h-[54px] px-4 py-3 rounded-xl border-2 font-extrabold text-base flex items-center justify-center gap-2 transition active:scale-95"
+          >
+            <span aria-hidden="true">📅</span>
+            <span>Since Last Refill (Pick Dates)</span>
+          </button>
+
+          <!-- Refill & Today Date Pickers -->
+          <div id="dateRangeWrap" class="hidden bg-slate-50 border-2 border-slate-300 rounded-2xl p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="inStartDate" class="block text-sm font-bold text-slate-900 mb-1">
+                  Refill / Start Date
+                </label>
+                <input
+                  id="inStartDate"
+                  type="date"
+                  onchange="onDateRangeInput()"
+                  class="w-full min-h-[54px] px-3 py-2 text-lg font-bold text-slate-900 bg-white border-2 border-slate-400 rounded-xl focus:border-green-700 outline-none"
+                />
+              </div>
+              <div>
+                <label for="inEndDate" class="block text-sm font-bold text-slate-900 mb-1">
+                  Today's Reading Date
+                </label>
+                <input
+                  id="inEndDate"
+                  type="date"
+                  onchange="onDateRangeInput()"
+                  class="w-full min-h-[54px] px-3 py-2 text-lg font-bold text-slate-900 bg-white border-2 border-slate-400 rounded-xl focus:border-green-700 outline-none"
+                />
+              </div>
+            </div>
+            <p id="dateRangeSummary" class="text-sm font-bold rounded-xl px-3 py-2"></p>
+          </div>
+
           <div class="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -333,7 +379,7 @@
 
         <!-- Valid Bill Breakdown -->
         <div id="billDetails" class="hidden space-y-5">
-          <!-- House & Month Header -->
+          <!-- House & Period Header -->
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b-2 border-slate-200 pb-3">
             <div>
               <p class="text-sm font-bold uppercase tracking-wide text-slate-600">Hallforest Hillhead Caravan Park</p>
@@ -352,17 +398,17 @@
             <p id="recHeroSub" class="text-sm font-medium opacity-95 pt-1">Includes 5% UK VAT • £0.00 per day</p>
           </div>
 
-          <!-- Monthly Forecast Card (Shown clearly when checking a partial period like 7 or 14 days) -->
+          <!-- Monthly Forecast / Average Card -->
           <div id="monthlyGuessCard" class="hidden bg-blue-50 border-2 border-blue-700 rounded-2xl p-4 text-center space-y-1">
             <p id="recMonthlyGuessLabel" class="text-base font-extrabold text-blue-900">Estimated Full Month (31 days)</p>
             <p id="recMonthlyGuessTotal" class="text-3xl font-black text-blue-950">£0.00</p>
-            <p id="recMonthlyGuessSub" class="text-sm font-semibold text-blue-900">Based on your daily pace over 7 days</p>
+            <p id="recMonthlyGuessSub" class="text-sm font-semibold text-blue-900">Based on your daily pace</p>
           </div>
 
           <!-- Tank & Seasonal Usage Check -->
           <div class="bg-slate-100 rounded-xl p-4 space-y-2 border border-slate-200">
-            <p id="recReadingsLine" class="text-base font-bold text-slate-900">Dial: 75% → 60% (15% used ≈ 300 litres)</p>
-            <p id="recRemainingLine" class="text-sm font-bold text-slate-800">Left in tank: ~1,200 litres (60%)</p>
+            <p id="recReadingsLine" class="text-base font-bold text-slate-900">Dial: 85% → 50% (35% used)</p>
+            <p id="recRemainingLine" class="text-base font-bold text-slate-900">Left in tank: ~1,000 litres (50%)</p>
             <div class="flex flex-wrap items-center gap-2 pt-0.5">
               <span id="recSeasonBadge" class="inline-block px-3 py-1 rounded-full text-sm font-extrabold bg-white border border-slate-300 text-slate-900"></span>
             </div>
@@ -375,7 +421,7 @@
             <div class="p-4 flex items-center justify-between gap-3 bg-white">
               <div>
                 <p class="text-base font-bold text-slate-900">Gas used</p>
-                <p id="recGasSub" class="text-sm text-slate-600">15% of 2,000 L ≈ 300 litres</p>
+                <p id="recGasSub" class="text-sm text-slate-600">35% of 2,000 L ≈ 700 litres</p>
               </div>
               <p id="recGasCost" class="text-xl font-extrabold text-slate-900 shrink-0">£0.00</p>
             </div>
@@ -431,13 +477,11 @@
         </div>
       </div>
 
-      <!-- Top 3 Free Quick Wins -->
       <div class="space-y-3">
         <p class="text-base font-extrabold text-slate-900">Free Things You Can Do Today (£0)</p>
         <div id="quickWinsList" class="space-y-3"></div>
       </div>
 
-      <!-- Collapsible More Tips & Free Scotland Help -->
       <details class="border-2 border-slate-200 rounded-xl overflow-hidden group">
         <summary class="cursor-pointer min-h-[54px] px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between gap-3 select-none">
           <span class="text-base font-bold text-slate-900">More Tips &amp; Free Scotland Help</span>
@@ -517,7 +561,7 @@
           </div>
 
           <div>
-            <label for="inReorderPct" class="block text-sm font-bold text-slate-900 mb-1">Low-Tank Alert (%)</label>
+            <label for="inReorderPct" class="block text-sm font-bold text-slate-900 mb-1">Refill Reminder Target (%)</label>
             <input
               id="inReorderPct"
               type="number"
@@ -624,10 +668,10 @@
       <div class="p-5 border-t-2 border-slate-200">
         <ul class="space-y-3 text-base text-slate-800 list-disc pl-5">
           <li>
-            <strong>Reading your round tank dial:</strong> You only need a rough percentage (for example, to the nearest 5%). Drag the slider or tap − / + until the picture matches your needle.
+            <strong>If you just filled up your tank:</strong> Tap <strong>Just Filled Up? Tap for 85%</strong>, pick <strong>Since Last Refill (Pick Dates)</strong>, and choose the date the lorry delivered. Then drag the slider to match your needle today.
           </li>
           <li>
-            <strong>Why the number goes down:</strong> As your heating uses gas, the tank dial goes down (for example from 75% to 60%). After a gas lorry delivery, the dial jumps back up — the app spots that and lets you start fresh from your new fuller level.
+            <strong>When to reorder (around 30%):</strong> As heating burns gas, the dial goes down. Step 3 shows how many litres are left and roughly when your tank will reach the <strong>30%</strong> refill mark.
           </li>
           <li>
             <strong>100% private on your phone:</strong> Nothing is sent over the internet. Your house number, tank readings, and any saved bill photos stay strictly on your own device.
@@ -663,11 +707,11 @@
     class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%] bg-slate-900 text-white font-bold text-base px-5 py-3.5 rounded-2xl shadow-xl border-2 border-green-500 text-center"
   ></div>
 
-  <script src="./engine.js?v=8"></script>
+  <script src="./engine.js?v=9"></script>
   <script>
     const STORAGE_HOUSE_KEY = 'hallforest_gas_house';
     const STORAGE_LARGE_TEXT_KEY = 'hallforest_gas_large_text';
-    const STORAGE_RATES_KEY = 'hallforest_gas_tank_rates_v1';
+    const STORAGE_RATES_KEY = 'hallforest_gas_tank_rates_v2';
     const STORAGE_TIPS_KEY = 'hallforest_gas_tips_done';
 
     const DIAL_CX = 130;
@@ -693,6 +737,14 @@
     function formatClean(val) {
       if (val === null || val === undefined || val === '' || isNaN(val)) return '';
       return String(parseFloat(Number(val).toFixed(1)));
+    }
+
+    function getTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
     }
 
     function getDefaultMonthKey() {
@@ -902,10 +954,41 @@
       applyLargeTextPreference();
     }
 
+    function updateDateRangeSummary() {
+      const wrap = document.getElementById('dateRangeWrap');
+      if (spanMode !== 'dates') {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+
+      const startVal = document.getElementById('inStartDate').value;
+      const endVal = document.getElementById('inEndDate').value;
+      const sumEl = document.getElementById('dateRangeSummary');
+
+      const days = GasEngine.daysBetweenDates(startVal, endVal);
+      if (days !== null && days >= 1) {
+        sumEl.className = 'text-sm font-bold rounded-xl px-3 py-2 bg-green-100 text-green-900 border border-green-300';
+        sumEl.textContent = `✓ ${days} ${days === 1 ? 'day' : 'days'} between ${GasEngine.formatShortDate(startVal)} and ${GasEngine.formatShortDate(endVal)}`;
+      } else if (!startVal) {
+        sumEl.className = 'text-sm font-bold rounded-xl px-3 py-2 bg-blue-50 text-blue-900 border border-blue-200';
+        sumEl.textContent = 'Pick the date your tank was last refilled.';
+      } else {
+        sumEl.className = 'text-sm font-bold rounded-xl px-3 py-2 bg-amber-100 text-amber-950 border border-amber-300';
+        sumEl.textContent = "Please pick a refill date earlier than today's date.";
+      }
+    }
+
     function updateSpanButtonsUI() {
       const ym = document.getElementById('selMonth').value;
       const monthDays = GasEngine.getDaysInMonth(ym);
       document.getElementById('btnSpanMonth').textContent = `Full month (${monthDays} days)`;
+
+      const btnDates = document.getElementById('btnSpanDates');
+      const datesActive = spanMode === 'dates';
+      btnDates.className = datesActive
+        ? 'w-full min-h-[54px] px-4 py-3 rounded-xl border-2 border-green-700 bg-green-700 text-white font-extrabold text-base shadow-sm flex items-center justify-center gap-2 transition active:scale-95'
+        : 'w-full min-h-[54px] px-4 py-3 rounded-xl border-2 border-blue-700 bg-blue-50 hover:bg-blue-100 text-blue-900 font-extrabold text-base flex items-center justify-center gap-2 transition active:scale-95';
 
       const map = {
         month: 'btnSpanMonth',
@@ -923,11 +1006,23 @@
       });
 
       document.getElementById('customDaysWrap').classList.toggle('hidden', spanMode !== 'custom');
+      updateDateRangeSummary();
     }
 
     function selectReadingSpan(mode) {
       spanMode = mode;
+      if (mode === 'dates') {
+        const endInput = document.getElementById('inEndDate');
+        if (!endInput.value) {
+          endInput.value = getTodayIso();
+        }
+      }
       updateSpanButtonsUI();
+      recalculateAndRender(true);
+    }
+
+    function onDateRangeInput() {
+      updateDateRangeSummary();
       recalculateAndRender(true);
     }
 
@@ -943,6 +1038,15 @@
         return (!isNaN(v) && v >= 1) ? v : monthDays;
       }
       return monthDays;
+    }
+
+    function setPrevToRefill85() {
+      document.getElementById('inPrev').value = '85';
+      const autoNote = document.getElementById('prevAutoNote');
+      autoNote.classList.add('hidden');
+      updateDialVisual();
+      recalculateAndRender(true);
+      showToast('✓ Previous dial set to 85% (standard Calor full tank).');
     }
 
     function onHouseChange() {
@@ -994,13 +1098,20 @@
         presInput.value = '';
       }
 
+      const startInput = document.getElementById('inStartDate');
+      const endInput = document.getElementById('inEndDate');
+
       if (rec && rec.spanMode) {
         spanMode = rec.spanMode;
         if (rec.spanMode === 'custom' && rec.readingDays) {
           document.getElementById('inCustomDays').value = rec.readingDays;
         }
+        startInput.value = rec.startDate || '';
+        endInput.value = rec.endDate || getTodayIso();
       } else {
         spanMode = 'month';
+        startInput.value = (rec && rec.startDate) ? rec.startDate : '';
+        endInput.value = getTodayIso();
       }
 
       updateSpanButtonsUI();
@@ -1042,8 +1153,12 @@
       const presVal = parseFloat(document.getElementById('inPres').value);
       if (isNaN(presVal) || presVal < 0 || presVal > 100) return;
 
+      const todayIso = getTodayIso();
       document.getElementById('inPrev').value = formatClean(presVal);
       document.getElementById('inPres').value = '';
+      document.getElementById('inStartDate').value = todayIso;
+      document.getElementById('inEndDate').value = todayIso;
+      updateSpanButtonsUI();
       updateDialVisual();
 
       const allData = loadHouseBills(houseVal);
@@ -1052,11 +1167,13 @@
         ...existing,
         prevPct: presVal,
         presPct: null,
+        startDate: todayIso,
+        endDate: todayIso,
         updatedAt: new Date().toISOString()
       };
       saveHouseBills(houseVal, allData);
       recalculateAndRender(false);
-      showToast(`✓ Starting level updated to ${formatClean(presVal)}%.`);
+      showToast(`✓ Starting level set to ${formatClean(presVal)}% (${GasEngine.formatShortDate(todayIso)}).`);
     }
 
     function onRatesChanged() {
@@ -1102,12 +1219,19 @@
       const prevPct = rawPrev === '' ? null : parseFloat(rawPrev);
       const presPct = rawPres === '' ? null : parseFloat(rawPres);
 
+      const startDate = spanMode === 'dates' ? document.getElementById('inStartDate').value : null;
+      const endDate = spanMode === 'dates' ? document.getElementById('inEndDate').value : null;
+      const anchorDate = (spanMode === 'dates' && endDate) ? endDate : getTodayIso();
+
       const calc = GasEngine.calculateTankBill({
         prevPct,
         presPct,
         tankCapacityLitres: ratesState.tankCapacityLitres,
         daysInMonth,
         readingDays,
+        startDate: spanMode === 'dates' ? (startDate || '') : undefined,
+        endDate: spanMode === 'dates' ? (endDate || '') : undefined,
+        anchorDate,
         unitPricePence: ratesState.unitPricePence,
         standingPencePerDay: ratesState.standingPencePerDay,
         monthIndex,
@@ -1122,10 +1246,9 @@
       const emptyPrompt = document.getElementById('emptyBillPrompt');
       const billDetails = document.getElementById('billDetails');
 
-      // Low-tank alert independent of previous reading
       if (calc.isLowTank && presPct !== null) {
         lowTankBanner.textContent =
-          `⚠️ Your tank is at ${formatClean(presPct)}% — Calor recommends ordering a refill around 20%–25% so you never run out.`;
+          `⚠️ Your tank is at ${formatClean(presPct)}% — time to consider ordering a refill (around ${ratesState.reorderPct}% is the safe mark so you don't run short).`;
         lowTankBanner.classList.remove('hidden');
       } else {
         lowTankBanner.classList.add('hidden');
@@ -1156,6 +1279,16 @@
 
       refillBanner.classList.add('hidden');
 
+      if (calc.invalidDateRange) {
+        summaryBox.className = 'rounded-xl p-4 border-2 border-amber-500 bg-amber-50 text-amber-950 text-base font-bold';
+        summaryBox.textContent = "Please pick a refill date earlier than today's date.";
+        summaryBox.classList.remove('hidden');
+        emptyPrompt.classList.remove('hidden');
+        billDetails.classList.add('hidden');
+        renderTips(GasEngine.CONSTANTS.DEFAULT_ANNUAL_BASELINE_GBP);
+        return;
+      }
+
       if (!calc.isValid) {
         summaryBox.classList.add('hidden');
         emptyPrompt.classList.remove('hidden');
@@ -1172,22 +1305,35 @@
       billDetails.classList.remove('hidden');
 
       document.getElementById('recHouse').textContent = houseVal ? `House ${houseVal}` : 'Your Home';
-      document.getElementById('recMonthLabel').textContent = GasEngine.formatMonthName(ym);
+      document.getElementById('recMonthLabel').textContent = calc.isDateRange
+        ? `${GasEngine.formatShortDate(startDate)} – ${GasEngine.formatShortDate(endDate)}`
+        : GasEngine.formatMonthName(ym);
       document.getElementById('recDaysLabel').textContent = `${calc.effectiveDays} ${calc.effectiveDays === 1 ? 'day' : 'days'}`;
 
-      document.getElementById('recHeroLabel').textContent = calc.isPartialPeriod
-        ? `Cost for ${calc.effectiveDays} ${calc.effectiveDays === 1 ? 'Day' : 'Days'}`
-        : 'Estimated Monthly Bill';
+      if (calc.isDateRange) {
+        document.getElementById('recHeroLabel').textContent = `Total Cost Over ${calc.effectiveDays} Days`;
+      } else if (calc.isPartialPeriod) {
+        document.getElementById('recHeroLabel').textContent = `Cost for ${calc.effectiveDays} ${calc.effectiveDays === 1 ? 'Day' : 'Days'}`;
+      } else {
+        document.getElementById('recHeroLabel').textContent = 'Estimated Monthly Bill';
+      }
       document.getElementById('recHeroTotal').textContent = formatMoney(calc.totalIncVat);
       document.getElementById('recHeroSub').textContent = `Includes 5% UK VAT • ${formatMoney(calc.dailyCost)} per day`;
 
       const guessCard = document.getElementById('monthlyGuessCard');
-      if (calc.isPartialPeriod) {
+      if (calc.isPartialPeriod || calc.isDateRange) {
         guessCard.classList.remove('hidden');
-        document.getElementById('recMonthlyGuessLabel').textContent = `Estimated Full Month (${calc.monthDays} days)`;
-        document.getElementById('recMonthlyGuessTotal').textContent = formatMoney(calc.projectedMonthTotal);
-        document.getElementById('recMonthlyGuessSub').textContent =
-          `Based on your ${formatMoney(calc.dailyCost)}/day pace over ${calc.effectiveDays} days (approx. ${formatClean(calc.projectedMonthLitres)} litres)`;
+        if (calc.effectiveDays > calc.monthDays) {
+          document.getElementById('recMonthlyGuessLabel').textContent = `Average Monthly Cost (${calc.monthDays} days)`;
+          document.getElementById('recMonthlyGuessTotal').textContent = formatMoney(calc.projectedMonthTotal);
+          document.getElementById('recMonthlyGuessSub').textContent =
+            `Averaged from your ${formatMoney(calc.dailyCost)}/day pace over ${calc.effectiveDays} days (approx. ${formatClean(calc.projectedMonthLitres)} L/month)`;
+        } else {
+          document.getElementById('recMonthlyGuessLabel').textContent = `Estimated Full Month (${calc.monthDays} days)`;
+          document.getElementById('recMonthlyGuessTotal').textContent = formatMoney(calc.projectedMonthTotal);
+          document.getElementById('recMonthlyGuessSub').textContent =
+            `Based on your ${formatMoney(calc.dailyCost)}/day pace over ${calc.effectiveDays} days (approx. ${formatClean(calc.projectedMonthLitres)} litres)`;
+        }
       } else {
         guessCard.classList.add('hidden');
       }
@@ -1195,9 +1341,16 @@
       document.getElementById('recReadingsLine').textContent =
         `Dial: ${formatClean(prevPct)}% → ${formatClean(presPct)}% (${formatClean(calc.pctUsed)}% used ≈ ${formatClean(calc.litresUsed)} litres)`;
 
-      const reorderNote = calc.daysUntilReorder === 0
-        ? ' • Ready to reorder'
-        : (calc.daysUntilReorder !== null ? ` • Approx. ${calc.daysUntilReorder} days until ${ratesState.reorderPct}% reorder level` : '');
+      let reorderNote = '';
+      if (calc.daysUntilReorder === 0) {
+        reorderNote = ` • At or below ${ratesState.reorderPct}% — time to order refill`;
+      } else if (calc.daysUntilReorder !== null) {
+        const weeksTxt = calc.daysUntilReorder >= 14
+          ? `about ${Math.round(calc.daysUntilReorder / 7)} weeks`
+          : `~${calc.daysUntilReorder} days`;
+        const dateTxt = calc.reorderDateIso ? `around ${GasEngine.formatShortDate(calc.reorderDateIso)} (${weeksTxt})` : `in ${weeksTxt}`;
+        reorderNote = ` • Est. ${ratesState.reorderPct}% refill mark: ${dateTxt}`;
+      }
       document.getElementById('recRemainingLine').textContent =
         `Left in tank: ~${calc.litresRemaining.toLocaleString('en-GB')} litres (${formatClean(presPct)}%)${reorderNote}`;
 
@@ -1239,6 +1392,8 @@
           projectedMonthTotal: calc.projectedMonthTotal,
           readingDays: calc.effectiveDays,
           spanMode,
+          startDate: startDate || existing.startDate || '',
+          endDate: endDate || existing.endDate || '',
           updatedAt: new Date().toISOString()
         };
         saveHouseBills(houseVal, allData);
@@ -1361,7 +1516,7 @@
 
     async function shareOrCopyBill() {
       if (!lastCalc || !lastCalc.isValid) {
-        showToast('Please enter your previous and today\'s dial % in Step 2 first.');
+        showToast("Please enter your previous and today's dial % in Step 2 first.");
         return;
       }
 
@@ -1370,18 +1525,33 @@
       const ym = document.getElementById('selMonth').value;
       const prev = formatClean(parseFloat(document.getElementById('inPrev').value));
       const pres = formatClean(parseFloat(document.getElementById('inPres').value));
+      const startDate = document.getElementById('inStartDate').value;
+      const endDate = document.getElementById('inEndDate').value;
+
+      const periodHeader = lastCalc.isDateRange
+        ? `${GasEngine.formatShortDate(startDate)} – ${GasEngine.formatShortDate(endDate)}, ${lastCalc.effectiveDays} days`
+        : GasEngine.formatMonthName(ym);
 
       const lines = [
-        `Hallforest Gas — ${houseLabel} (${GasEngine.formatMonthName(ym)})`,
+        `Hallforest Gas — ${houseLabel} (${periodHeader})`,
         `Previous dial: ${prev}%`,
         `Today's dial: ${pres}%`,
         `Gas used: ${formatClean(lastCalc.pctUsed)}% (approx. ${formatClean(lastCalc.litresUsed)} litres)`,
         `Estimated bill (${lastCalc.effectiveDays} days, inc. 5% VAT): ${formatMoney(lastCalc.totalIncVat)}`
       ];
-      if (lastCalc.isPartialPeriod) {
+
+      if (lastCalc.isDateRange && lastCalc.effectiveDays > lastCalc.monthDays) {
+        lines.push(`Average monthly cost (${lastCalc.monthDays} days): ${formatMoney(lastCalc.projectedMonthTotal)}`);
+      } else if (lastCalc.isPartialPeriod) {
         lines.push(`Estimated full month (${lastCalc.monthDays} days): ${formatMoney(lastCalc.projectedMonthTotal)}`);
       }
-      lines.push(`Left in tank: ~${lastCalc.litresRemaining.toLocaleString('en-GB')} litres (${pres}%)`);
+
+      let leftLine = `Left in tank: ~${lastCalc.litresRemaining.toLocaleString('en-GB')} litres (${pres}%)`;
+      if (lastCalc.reorderDateIso) {
+        leftLine += ` — est. ${ratesState.reorderPct}% refill around ${GasEngine.formatShortDate(lastCalc.reorderDateIso)}`;
+      }
+      lines.push(leftLine);
+
       const message = lines.join('\n');
 
       if (navigator.share) {
@@ -1501,11 +1671,48 @@
       }, 3200);
     }
 
+    function initDialDrag() {
+      const svg = document.getElementById('tankDialSvg');
+      let dragging = false;
+
+      function updateFromPointer(e) {
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const svgX = ((e.clientX - rect.left) / rect.width) * 260;
+        const svgY = ((e.clientY - rect.top) / rect.height) * 190;
+        const dx = svgX - DIAL_CX;
+        const dy = svgY - DIAL_CY;
+        if (Math.hypot(dx, dy) < 10) return;
+
+        let deg = Math.atan2(dx, -dy) * (180 / Math.PI);
+        deg = GasEngine.clamp(deg, -135, 135);
+        const pct = Math.round(((deg + 135) / 270) * 100);
+        document.getElementById('inPres').value = String(pct);
+        updateDialVisual();
+        recalculateAndRender(true);
+      }
+
+      svg.addEventListener('pointerdown', e => {
+        dragging = true;
+        if (svg.setPointerCapture) {
+          try { svg.setPointerCapture(e.pointerId); } catch (err) { }
+        }
+        updateFromPointer(e);
+      });
+      svg.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        updateFromPointer(e);
+      });
+      svg.addEventListener('pointerup', () => { dragging = false; });
+      svg.addEventListener('pointercancel', () => { dragging = false; });
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       applyLargeTextPreference();
       loadSavedRates();
       populateSelectors();
       syncRatesUI();
+      initDialDrag();
       loadSelectedMonthState();
       renderHistoryList();
       if ('serviceWorker' in navigator) {

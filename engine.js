@@ -1,6 +1,6 @@
 /**
  * Hallforest Gas — Core Engine (Pure Logic)
- * Built for bulk LPG tank round % dials, monthly forecasts, and Scotland park-home saving tips.
+ * Built for bulk LPG tank round % dials, refill date spans, monthly forecasts, and Park Home saving tips.
  * Works identically in browsers (window.GasEngine) and Node.js tests (module.exports).
  */
 (function (root, factory) {
@@ -12,6 +12,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  const DAY_MS = 86400000;
+
   const CONSTANTS = Object.freeze({
     KWH_PER_LITRE_LPG: 7.08,
     UK_VAT_RATE: 0.05,
@@ -19,7 +21,7 @@
     STANDARD_TANKS: Object.freeze([1200, 1410, 2000, 2200, 2400, 4000]),
     DEFAULT_PPL_INC_VAT: 62.0,
     DEFAULT_STANDING_PENCE_PER_DAY: 23.0,
-    DEFAULT_REORDER_PCT: 25,
+    DEFAULT_REORDER_PCT: 30,
     DEFAULT_ANNUAL_BASELINE_GBP: 1450,
     // Typical Scottish heating demand curve (Jan=0 .. Dec=11, sums to 1.00)
     SCOTLAND_MONTHLY_WEIGHTS: Object.freeze([
@@ -29,6 +31,10 @@
     MONTH_NAMES: Object.freeze([
       'January', 'February', 'March', 'April', 'May', 'June',
       'July', 'August', 'September', 'October', 'November', 'December'
+    ]),
+    SHORT_MONTH_NAMES: Object.freeze([
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ])
   });
 
@@ -42,6 +48,68 @@
 
   function clamp(val, min, max) {
     return Math.min(max, Math.max(min, val));
+  }
+
+  function parseIsoDateUtcMs(dateStr) {
+    const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    const d = parseInt(m[3], 10);
+    const ms = Date.UTC(y, mo - 1, d);
+    const check = new Date(ms);
+    if (
+      check.getUTCFullYear() !== y ||
+      check.getUTCMonth() !== mo - 1 ||
+      check.getUTCDate() !== d
+    ) {
+      return null;
+    }
+    return ms;
+  }
+
+  function daysBetweenDates(startDateStr, endDateStr) {
+    const startMs = parseIsoDateUtcMs(startDateStr);
+    const endMs = parseIsoDateUtcMs(endDateStr);
+    if (startMs === null || endMs === null || endMs <= startMs) return null;
+    return Math.round((endMs - startMs) / DAY_MS);
+  }
+
+  function addDaysToIso(dateStr, daysToAdd) {
+    const ms = parseIsoDateUtcMs(dateStr);
+    if (ms === null || !Number.isFinite(Number(daysToAdd))) return null;
+    const target = new Date(ms + Math.round(Number(daysToAdd)) * DAY_MS);
+    return target.toISOString().slice(0, 10);
+  }
+
+  function formatShortDate(dateStr) {
+    const ms = parseIsoDateUtcMs(dateStr);
+    if (ms === null) return String(dateStr || '');
+    const d = new Date(ms);
+    return `${d.getUTCDate()} ${CONSTANTS.SHORT_MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+
+  function computeSpanSeasonalWeight(startDateStr, endDateStr) {
+    const startMs = parseIsoDateUtcMs(startDateStr);
+    const endMs = parseIsoDateUtcMs(endDateStr);
+    if (startMs === null || endMs === null || endMs <= startMs) return 1 / 12;
+
+    const totalDays = Math.round((endMs - startMs) / DAY_MS);
+    const walkedDays = Math.min(totalDays, 365);
+    let weightSum = 0;
+
+    for (let i = 0; i < walkedDays; i++) {
+      const dt = new Date(startMs + i * DAY_MS);
+      const y = dt.getUTCFullYear();
+      const m = dt.getUTCMonth();
+      const daysInThisMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      weightSum += (CONSTANTS.SCOTLAND_MONTHLY_WEIGHTS[m] || (1 / 12)) / daysInThisMonth;
+    }
+
+    if (totalDays > 365) {
+      weightSum = weightSum * (totalDays / 365);
+    }
+    return Math.max(0.005, Math.round(weightSum * 10000) / 10000);
   }
 
   function getDaysInMonth(ym) {
@@ -95,10 +163,24 @@
       ? clamp(Number(p.reorderPct), 5, 50)
       : CONSTANTS.DEFAULT_REORDER_PCT;
     const monthDays = clamp(parseInt(p.daysInMonth, 10) || 30, 28, 31);
-    const effectiveDays = Math.max(1, parseInt(p.readingDays, 10) || monthDays);
     const monthIndex = Number.isInteger(p.monthIndex) && p.monthIndex >= 0 && p.monthIndex <= 11
       ? p.monthIndex
       : 11;
+
+    const hasDateInputs = Boolean(p.startDate || p.endDate);
+    let isDateRange = false;
+    let invalidDateRange = false;
+    let effectiveDays = Math.max(1, parseInt(p.readingDays, 10) || monthDays);
+
+    if (hasDateInputs) {
+      const dateDays = daysBetweenDates(p.startDate, p.endDate);
+      if (dateDays === null || dateDays < 1) {
+        invalidDateRange = true;
+      } else {
+        isDateRange = true;
+        effectiveDays = dateDays;
+      }
+    }
 
     const hasPrev = prevPct !== null && prevPct !== '' && Number.isFinite(Number(prevPct));
     const hasPres = presPct !== null && presPct !== '' && Number.isFinite(Number(presPct));
@@ -109,8 +191,8 @@
     const outOfRange = (hasPrev && (prevNum < 0 || prevNum > 100)) ||
       (hasPres && (presNum < 0 || presNum > 100));
     const isRefill = hasBoth && !outOfRange && presNum > prevNum;
-    const isValid = hasBoth && !outOfRange && !isRefill;
-    const isLowTank = hasPres && presNum >= 0 && presNum <= reorderPct;
+    const isLowTank = hasPres && !outOfRange && presNum >= 0 && presNum <= reorderPct;
+    const isValid = hasBoth && !outOfRange && !isRefill && !invalidDateRange;
 
     if (!isValid) {
       return {
@@ -118,6 +200,8 @@
         outOfRange,
         isRefill,
         isLowTank,
+        isDateRange,
+        invalidDateRange,
         effectiveDays,
         monthDays,
         tankCapacityLitres,
@@ -133,6 +217,7 @@
         dailyCost: 0,
         dailyLitres: 0,
         daysUntilReorder: null,
+        reorderDateIso: null,
         isPartialPeriod: effectiveDays !== monthDays,
         projectedMonthTotal: 0,
         projectedMonthLitres: 0,
@@ -163,6 +248,11 @@
       daysUntilReorder = Math.max(0, Math.round((presNum - reorderPct) / dailyPct));
     }
 
+    const anchorIso = p.endDate || p.anchorDate || null;
+    const reorderDateIso = (daysUntilReorder !== null && daysUntilReorder > 0 && anchorIso)
+      ? addDaysToIso(anchorIso, daysUntilReorder)
+      : null;
+
     const isPartialPeriod = effectiveDays !== monthDays;
     const projectedMonthGasCost = round2(dailyGasCost * monthDays);
     const projectedMonthStanding = round2(monthDays * (standingPencePerDay / 100));
@@ -171,15 +261,28 @@
       : totalIncVat;
     const projectedMonthLitres = round1((litresUsed / effectiveDays) * monthDays);
 
-    const weight = CONSTANTS.SCOTLAND_MONTHLY_WEIGHTS[monthIndex] || (1 / 12);
     const annualStanding = round2(365 * (standingPencePerDay / 100));
-    const annualGasCost = projectedMonthGasCost > 0 ? round2(projectedMonthGasCost / weight) : 0;
-    const estimatedAnnualTotal = projectedMonthGasCost === 0
+    let annualGasCost = 0;
+    let expectedComparisonCost = 0;
+    let actualComparisonCost = 0;
+
+    if (isDateRange) {
+      const spanWeight = computeSpanSeasonalWeight(p.startDate, p.endDate);
+      annualGasCost = gasCostIncVat > 0 ? round2(gasCostIncVat / spanWeight) : 0;
+      expectedComparisonCost = round2((CONSTANTS.DEFAULT_ANNUAL_BASELINE_GBP - 84) * spanWeight + (effectiveDays * 0.23));
+      actualComparisonCost = totalIncVat;
+    } else {
+      const weight = CONSTANTS.SCOTLAND_MONTHLY_WEIGHTS[monthIndex] || (1 / 12);
+      annualGasCost = projectedMonthGasCost > 0 ? round2(projectedMonthGasCost / weight) : 0;
+      expectedComparisonCost = round2((CONSTANTS.DEFAULT_ANNUAL_BASELINE_GBP - 84) * weight + (monthDays * 0.23));
+      actualComparisonCost = projectedMonthTotal;
+    }
+
+    const estimatedAnnualTotal = annualGasCost === 0
       ? Math.round(annualStanding)
       : Math.round(clamp(annualGasCost + annualStanding, annualStanding, 12000));
 
-    const expectedMonth = round2((CONSTANTS.DEFAULT_ANNUAL_BASELINE_GBP - 84) * weight + (monthDays * 0.23));
-    const ratio = expectedMonth > 0 ? projectedMonthTotal / expectedMonth : 1;
+    const ratio = expectedComparisonCost > 0 ? actualComparisonCost / expectedComparisonCost : 1;
 
     let usageBand;
     if (ratio <= 0.85) {
@@ -192,13 +295,13 @@
       usageBand = {
         level: 'typical',
         badge: '🟡 Typical for this season',
-        summary: 'Right around normal Aberdeenshire park home usage for this month.'
+        summary: 'Right around normal Aberdeenshire park home usage for this period.'
       };
     } else {
       usageBand = {
         level: 'high',
         badge: '🟠 Higher than typical',
-        summary: 'Higher than average for this month — the quick tips below can help cut costs.'
+        summary: 'Higher than average for this period — the quick tips below can help cut costs.'
       };
     }
 
@@ -207,6 +310,8 @@
       outOfRange: false,
       isRefill: false,
       isLowTank,
+      isDateRange,
+      invalidDateRange: false,
       effectiveDays,
       monthDays,
       tankCapacityLitres,
@@ -222,6 +327,7 @@
       dailyCost,
       dailyLitres,
       daysUntilReorder,
+      reorderDateIso,
       isPartialPeriod,
       projectedMonthTotal,
       projectedMonthLitres,
@@ -319,6 +425,10 @@
     round2,
     round1,
     clamp,
+    daysBetweenDates,
+    addDaysToIso,
+    formatShortDate,
+    computeSpanSeasonalWeight,
     getDaysInMonth,
     getPreviousMonthKey,
     formatMonthName,

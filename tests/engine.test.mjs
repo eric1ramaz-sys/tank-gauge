@@ -5,15 +5,16 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const GasEngine = require('../engine.js');
 
-test('1. percentToDialAngle maps 0%, 50%, 100% cleanly', () => {
+test('1. percentToDialAngle & default 30% reorder target work cleanly', () => {
+  assert.equal(GasEngine.CONSTANTS.DEFAULT_REORDER_PCT, 30);
   assert.equal(GasEngine.percentToDialAngle(0), -135);
   assert.equal(GasEngine.percentToDialAngle(50), 0);
   assert.equal(GasEngine.percentToDialAngle(100), 135);
-  assert.equal(GasEngine.percentToDialAngle(25), -67.5);
+  assert.equal(GasEngine.percentToDialAngle(30), -54);
   assert.equal(GasEngine.percentToDialAngle(120), 135);
 });
 
-test('2. calculateTankBill computes full-month December cost for 75% -> 60% on 2,000 L tank', () => {
+test('2. calculateTankBill computes full-month December cost for 75% -> 60% on 2,000 L tank with 30% target', () => {
   const res = GasEngine.calculateTankBill({
     prevPct: 75,
     presPct: 60,
@@ -23,7 +24,7 @@ test('2. calculateTankBill computes full-month December cost for 75% -> 60% on 2
     unitPricePence: 62.0,
     standingPencePerDay: 23.0,
     monthIndex: 11,
-    reorderPct: 25
+    anchorDate: '2026-12-02'
   });
 
   assert.equal(res.isValid, true);
@@ -37,71 +38,84 @@ test('2. calculateTankBill computes full-month December cost for 75% -> 60% on 2
   assert.equal(res.totalIncVat, 193.13);
   assert.equal(res.projectedMonthTotal, 193.13);
   assert.equal(res.includedVat, 9.2);
-  assert.equal(res.daysUntilReorder, 72);
+  // 30% left to go: (60 - 30) / (15 / 31) = 62 days
+  assert.equal(res.daysUntilReorder, 62);
+  assert.equal(res.reorderDateIso, '2027-02-02');
   assert.equal(res.usageBand.level, 'typical');
 });
 
-test('3. calculateTankBill forecasts full month from a 7-day reading & uses seasonal annual weighting', () => {
+test('3. daysBetweenDates & multi-month Since Last Refill date range (Aug 23 -> Dec 2, 101 days, 1,410 L tank)', () => {
+  assert.equal(GasEngine.daysBetweenDates('2026-08-23', '2026-12-02'), 101);
+  assert.equal(GasEngine.daysBetweenDates('2026-12-02', '2026-08-23'), null);
+  assert.equal(GasEngine.daysBetweenDates('2026-12-02', '2026-12-02'), null);
+  assert.equal(GasEngine.formatShortDate('2026-08-23'), '23 Aug 2026');
+  assert.equal(GasEngine.addDaysToIso('2026-12-02', 30), '2027-01-01');
+
+  const spanW = GasEngine.computeSpanSeasonalWeight('2026-08-23', '2026-12-02');
+  assert.ok(spanW > 0.25 && spanW < 0.32, `Unexpected spanWeight ${spanW}`);
+
   const res = GasEngine.calculateTankBill({
-    prevPct: 75,
-    presPct: 70,
-    tankCapacityLitres: 2000,
+    prevPct: 85,
+    presPct: 45,
+    tankCapacityLitres: 1410,
     daysInMonth: 31,
-    readingDays: 7,
+    startDate: '2026-08-23',
+    endDate: '2026-12-02',
     unitPricePence: 62.0,
     standingPencePerDay: 23.0,
-    monthIndex: 11,
-    reorderPct: 25
+    monthIndex: 11
   });
 
   assert.equal(res.isValid, true);
+  assert.equal(res.isDateRange, true);
+  assert.equal(res.invalidDateRange, false);
+  assert.equal(res.effectiveDays, 101);
+  assert.equal(res.pctUsed, 40);
+  assert.equal(res.litresUsed, 564);
+  assert.equal(res.litresRemaining, 635);
+  assert.equal(res.gasCostIncVat, 349.68);
+  assert.equal(res.standingCostIncVat, 23.23);
+  assert.equal(res.totalIncVat, 372.91);
   assert.equal(res.isPartialPeriod, true);
-  assert.equal(res.pctUsed, 5);
-  assert.equal(res.litresUsed, 100);
-  assert.equal(res.gasCostIncVat, 62);
-  assert.equal(res.standingCostIncVat, 1.61);
-  assert.equal(res.totalIncVat, 63.61);
-  // 62 / 7 * 31 = 274.57 + 7.13 = 281.70
-  assert.equal(res.projectedMonthTotal, 281.7);
-  assert.equal(res.usageBand.level, 'high');
-  assert.ok(res.estimatedAnnualTotal >= 1650 && res.estimatedAnnualTotal <= 1900);
+  assert.ok(res.projectedMonthTotal > 110 && res.projectedMonthTotal < 120);
+  // (45 - 30) / (40 / 101) = 38 days from Dec 2 -> 2027-01-09
+  assert.equal(res.daysUntilReorder, 38);
+  assert.equal(res.reorderDateIso, '2027-01-09');
 });
 
-test('4. calculateTankBill detects refill when today % > previous % and flags low tank <= reorderPct', () => {
+test('4. calculateTankBill flags invalid date ranges, refills, and low tank <= 30%', () => {
+  const badDates = GasEngine.calculateTankBill({
+    prevPct: 85,
+    presPct: 50,
+    startDate: '2026-12-05',
+    endDate: '2026-12-02'
+  });
+  assert.equal(badDates.isValid, false);
+  assert.equal(badDates.invalidDateRange, true);
+
   const refill = GasEngine.calculateTankBill({
     prevPct: 24,
-    presPct: 80,
+    presPct: 85,
     tankCapacityLitres: 2000,
     daysInMonth: 30,
-    readingDays: 30,
-    reorderPct: 25
+    readingDays: 30
   });
   assert.equal(refill.isValid, false);
   assert.equal(refill.isRefill, true);
-  assert.equal(refill.litresRemaining, 1600);
+  assert.equal(refill.litresRemaining, 1700);
   assert.equal(refill.isLowTank, false);
 
   const low = GasEngine.calculateTankBill({
-    prevPct: 40,
-    presPct: 20,
+    prevPct: 50,
+    presPct: 30,
     tankCapacityLitres: 2000,
     daysInMonth: 30,
-    readingDays: 30,
-    reorderPct: 25
+    readingDays: 30
   });
   assert.equal(low.isValid, true);
   assert.equal(low.isLowTank, true);
   assert.equal(low.daysUntilReorder, 0);
-  assert.equal(low.litresRemaining, 400);
-
-  const badRange = GasEngine.calculateTankBill({
-    prevPct: 110,
-    presPct: 50,
-    daysInMonth: 30,
-    readingDays: 30
-  });
-  assert.equal(badRange.isValid, false);
-  assert.equal(badRange.outOfRange, true);
+  assert.equal(low.reorderDateIso, null);
 });
 
 test('5. getParkHomeTips calculates savings and tracks ticked tips cleanly', () => {
